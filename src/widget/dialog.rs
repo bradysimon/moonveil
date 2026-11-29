@@ -26,6 +26,8 @@ use iced_widget::space;
 /// The default width used by a dialog panel.
 pub const DEFAULT_WIDTH: Length = Length::Fixed(400.0);
 
+const ANIMATION_DURATION: Duration = Duration::from_millis(500);
+
 /// Dialog lifecycle message emitted by the dialog widget.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Message {
@@ -636,7 +638,8 @@ where
 }
 
 struct WidgetState {
-    visibility: Animation<bool>,
+    panel: Animation<bool>,
+    underlay: Animation<bool>,
     now: Instant,
     was_open: bool,
     opened_emitted: bool,
@@ -646,14 +649,21 @@ struct WidgetState {
 impl WidgetState {
     fn new() -> Self {
         Self {
-            visibility: Animation::new(false)
-                .duration(Duration::from_millis(500))
+            panel: Animation::new(false)
+                .duration(ANIMATION_DURATION)
                 .easing(animation::Easing::EaseInOutBack),
+            underlay: Animation::new(false)
+                .duration(ANIMATION_DURATION)
+                .easing(animation::Easing::EaseInOutCirc),
             now: Instant::now(),
             was_open: false,
             opened_emitted: false,
             closed_emitted: false,
         }
+    }
+
+    fn is_animating(&self, now: Instant) -> bool {
+        self.panel.is_animating(now) || self.underlay.is_animating(now)
     }
 }
 
@@ -662,9 +672,22 @@ where
     Message: Clone + 'a,
     Renderer: iced_core::Renderer + 'a,
 {
-    fn progress(&self, state: &WidgetState) -> f32 {
+    fn panel_progress(&self, state: &WidgetState) -> f32 {
         if self.animate {
-            state.visibility.interpolate(0.0, 1.0, state.now)
+            state.panel.interpolate(0.0, 1.0, state.now)
+        } else if self.open {
+            1.0
+        } else {
+            0.0
+        }
+    }
+
+    fn underlay_progress(&self, state: &WidgetState) -> f32 {
+        if self.animate {
+            state
+                .underlay
+                .interpolate(0.0, 1.0, state.now)
+                .clamp(0.0, 1.0)
         } else if self.open {
             1.0
         } else {
@@ -673,27 +696,31 @@ where
     }
 
     fn is_showing(&self, state: &WidgetState) -> bool {
-        let progress = self.progress(state);
-        progress > 0.0 || self.open || (self.animate && state.visibility.is_animating(state.now))
+        self.underlay_progress(state) > 0.0
+            || self.panel_progress(state) > 0.0
+            || self.open
+            || (self.animate && state.is_animating(state.now))
     }
 
     fn is_transitioning(&self, state: &WidgetState) -> bool {
-        self.animate && state.visibility.is_animating(state.now)
+        self.animate && state.is_animating(state.now)
     }
 
     fn did_close(&self, state: &WidgetState) -> bool {
         self.animate
             && !self.open
             && state.was_open
-            && !state.visibility.is_animating(state.now)
-            && self.progress(state) <= f32::EPSILON
+            && !state.is_animating(state.now)
+            && self.underlay_progress(state) <= f32::EPSILON
+            && self.panel_progress(state) <= f32::EPSILON
     }
 
     fn did_open(&self, state: &WidgetState) -> bool {
         self.open
             && (!self.animate
-                || (!state.visibility.is_animating(state.now)
-                    && self.progress(state) >= 1.0 - f32::EPSILON))
+                || (!state.is_animating(state.now)
+                    && self.underlay_progress(state) >= 1.0 - f32::EPSILON
+                    && self.panel_progress(state) >= 1.0 - f32::EPSILON))
     }
 }
 
@@ -771,13 +798,14 @@ where
             state.now = *now;
         }
 
-        let was_animating = state.visibility.is_animating(state.now);
+        let was_animating = state.is_animating(state.now);
         if self.animate {
-            state.visibility.go_mut(self.open, state.now);
+            state.panel.go_mut(self.open, state.now);
+            state.underlay.go_mut(self.open, state.now);
         }
 
         if self.animate {
-            let is_animating = state.visibility.is_animating(state.now);
+            let is_animating = state.is_animating(state.now);
 
             if matches!(event, Event::Window(window::Event::RedrawRequested(_))) {
                 if is_animating {
@@ -933,8 +961,9 @@ where
             viewport,
         );
 
-        let progress = self.progress(state);
-        if progress <= 0.0 {
+        let underlay_progress = self.underlay_progress(state);
+        let panel_progress = self.panel_progress(state);
+        if underlay_progress <= 0.0 && panel_progress <= 0.0 {
             return;
         }
 
@@ -947,26 +976,30 @@ where
         let appearance = <Theme as Catalog>::style(theme, &self.class);
 
         renderer.start_layer(layout.bounds());
-        renderer.fill_quad(
-            Quad {
-                bounds: layout.bounds(),
-                ..Quad::default()
-            },
-            appearance.scrim.scale_alpha(progress),
-        );
-
-        let y_offset = (1.0 - progress) * 18.0;
-        renderer.with_translation(Vector::new(0.0, y_offset), |renderer| {
-            self.panel.draw(
-                &tree.children[2],
-                renderer,
-                theme,
-                style,
-                panel_layout,
-                cursor,
-                viewport,
+        if underlay_progress > 0.0 {
+            renderer.fill_quad(
+                Quad {
+                    bounds: layout.bounds(),
+                    ..Quad::default()
+                },
+                appearance.scrim.scale_alpha(underlay_progress),
             );
-        });
+        }
+
+        if panel_progress > 0.0 {
+            let y_offset = (1.0 - panel_progress) * 18.0;
+            renderer.with_translation(Vector::new(0.0, y_offset), |renderer| {
+                self.panel.draw(
+                    &tree.children[2],
+                    renderer,
+                    theme,
+                    style,
+                    panel_layout,
+                    cursor,
+                    viewport,
+                );
+            });
+        }
         renderer.end_layer();
     }
 

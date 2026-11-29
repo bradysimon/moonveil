@@ -517,7 +517,8 @@ where
         return space()._boxed();
     }
 
-    let entries = if state.position().is_top() {
+    let position = state.position();
+    let entries = if position.is_top() {
         state.entries().iter().collect::<Vec<_>>()
     } else {
         state.entries().iter().rev().collect::<Vec<_>>()
@@ -540,20 +541,23 @@ where
                 dismiss_message,
                 action_message,
                 state.animating_id,
-                state.position(),
+                position,
                 max_width,
                 class,
             ),
         )
     });
 
-    container(
-        scrollable(keyed_column(cards).spacing(STACK_SPACING))
-            .spacing(spacing::XS)
-            .width(max_width),
-    )
-    .height(Fit.max(MAX_STACK_HEIGHT))
-    ._boxed()
+    let slide_padding = if position.is_top() {
+        iced_core::padding::top(SLIDE_DISTANCE)
+    } else {
+        iced_core::padding::bottom(SLIDE_DISTANCE)
+    };
+    let content = container(keyed_column(cards).spacing(STACK_SPACING)).padding(slide_padding);
+
+    container(scrollable(content).spacing(spacing::XS).width(max_width))
+        .height(Fit.max(MAX_STACK_HEIGHT + SLIDE_DISTANCE))
+        ._boxed()
 }
 
 fn snackbar_card<'a, Message, Renderer>(
@@ -1120,10 +1124,11 @@ where
         } else {
             (content_size.width - stack_size.width - EDGE_PADDING).max(EDGE_PADDING)
         };
+        let slide_margin = EDGE_PADDING - SLIDE_DISTANCE;
         let y = if self.position.is_top() {
-            EDGE_PADDING
+            slide_margin
         } else {
-            (content_size.height - stack_size.height - EDGE_PADDING).max(EDGE_PADDING)
+            (content_size.height - stack_size.height - slide_margin).max(slide_margin)
         };
 
         Vector::new(x, y)

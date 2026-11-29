@@ -17,7 +17,7 @@ pub(super) fn overview(gallery: &Gallery) -> impl Widget<Message> + '_ {
         .metadata
         .description
         .as_deref()
-        .unwrap_or("A contrast-aware palette from resolved seed colors.");
+        .unwrap_or("A contrast-aware palette from seed colors.");
 
     page([
         container(

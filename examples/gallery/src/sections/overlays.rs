@@ -142,8 +142,8 @@ fn action_menu_panel() -> impl Widget<Message> + 'static {
                     text("Release menu  ↓"),
                     [
                         dropdown::section("Release"),
-                        dropdown::item("Deploy preview", Message::Action,),
-                        dropdown::item("Promote to staging", Message::Action,),
+                        dropdown::item("Deploy preview", Message::Action),
+                        dropdown::item("Promote to staging", Message::Action),
                         dropdown::separator(),
                         dropdown::item("Rollback release", Message::Action),
                     ],
@@ -153,8 +153,8 @@ fn action_menu_panel() -> impl Widget<Message> + 'static {
                     text("Configuration  ↓"),
                     [
                         dropdown::section("Environment"),
-                        dropdown::item("Edit variables", Message::Action,),
-                        dropdown::item("View audit trail", Message::Action,),
+                        dropdown::item("Edit variables", Message::Action),
+                        dropdown::item("View audit trail", Message::Action),
                     ],
                 )
                 .class(dropdown::Variant::Subtle)

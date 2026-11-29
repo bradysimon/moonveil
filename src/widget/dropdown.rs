@@ -671,14 +671,13 @@ where
     fn mouse_interaction(&self, cursor: mouse::Cursor, _renderer: &Renderer) -> mouse::Interaction {
         let menu = self.menu();
         if self.state.scroll_drag.is_some() {
-            return mouse::Interaction::Grabbing;
+            return mouse::Interaction::default();
         }
+
         let Some(position) = cursor.position() else {
             return mouse::Interaction::default();
         };
-        if menu::scrollbar_thumb_at_position(&menu, position).is_some() {
-            return mouse::Interaction::Grab;
-        }
+
         match menu::hit_test(self.items, &menu, position) {
             Hit::Row(index) if self.items[index].message().is_some() => mouse::Interaction::Pointer,
             Hit::Row(_) | Hit::Chrome => mouse::Interaction::Idle,

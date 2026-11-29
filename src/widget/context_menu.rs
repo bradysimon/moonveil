@@ -661,7 +661,7 @@ where
 
     fn mouse_interaction(&self, cursor: mouse::Cursor, _renderer: &Renderer) -> mouse::Interaction {
         if self.state.scroll_drag.is_some() {
-            return mouse::Interaction::Grabbing;
+            return mouse::Interaction::default();
         }
 
         let Some(position) = cursor.position() else {
@@ -670,9 +670,7 @@ where
 
         let menus = menu::stack(self.items, self.state, &self.metrics(self.viewport()));
 
-        if menu::scrollbar_thumb_at_position(&menus, position).is_some() {
-            mouse::Interaction::Grab
-        } else if menu::path_at_position(&menus, position)
+        if menu::path_at_position(&menus, position)
             .is_some_and(|path| item::active_message(self.items, &path).is_some())
         {
             mouse::Interaction::Pointer

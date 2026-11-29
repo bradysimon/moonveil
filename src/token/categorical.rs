@@ -16,6 +16,12 @@ const HUE_SAMPLES: u16 = 360;
 /// Keeps generated slots hued when the band source colors are near-neutral.
 const MINIMUM_CHROMA: f32 = 0.06;
 
+/// Below this chroma, the accent hue is too weak to anchor a palette.
+const MINIMUM_ACCENT_CHROMA: f32 = 0.01;
+
+/// Blue hue used to anchor palettes with a near-neutral accent.
+const FALLBACK_HUE: f32 = 250.0;
+
 /// Caps the Oklch lightness offset of generated slots from the band mean.
 const MAXIMUM_LIGHTNESS_SPREAD: f32 = 0.08;
 
@@ -71,8 +77,9 @@ const DEFICIENT_VISION_SCALE: f32 = 2.0;
 ///
 /// Themes may author up to [`Self::SLOTS`] colors through
 /// [`CategoricalSeeds`]. Remaining slots are generated to match the authored
-/// colors' lightness and chroma while staying as far as possible from them and
-/// from the status seeds.
+/// colors' lightness and chroma while staying as far apart as possible. Without
+/// authored colors, the first slot uses the accent hue (or blue for a
+/// near-neutral accent). Generated slots may overlap with semantic intents.
 ///
 /// # Accessibility
 ///
@@ -190,13 +197,12 @@ impl Animate for Categorical {
 
 /// Returns the authored colors followed by generated colors.
 ///
-/// Each generated color is the candidate farthest from the status seeds, the
-/// authored colors, and previously generated colors, measured as the smallest
-/// distance across typical, protanopic, deuteranopic, and tritanopic vision. Candidates
-/// share the mean chroma of the authored colors, or of the status seeds when
-/// nothing is authored, and sit at the mean lightness or one standard deviation
-/// of lightness away from it. Tightly grouped palettes such as pastels
-/// therefore keep a uniform lightness.
+/// Without authored colors, the palette starts at the accent hue in the band's
+/// mean lightness and chroma. Further slots maximize the smallest distance to
+/// any placed slot across typical, protanopic, deuteranopic, and tritanopic
+/// vision. Candidates share the band's chroma and sit at its mean lightness or
+/// one standard deviation away from it. Tightly grouped palettes such as
+/// pastels therefore keep a uniform lightness.
 fn base_colors(seed: &Seed, authored: &[Color]) -> [Color; Categorical::SLOTS] {
     let status = [seed.accent, seed.success, seed.warning, seed.danger];
     let band = Band::of(if authored.is_empty() {
@@ -220,16 +226,22 @@ fn base_colors(seed: &Seed, authored: &[Color]) -> [Color; Categorical::SLOTS] {
         })
         .collect();
 
-    let mut placed: Vec<Point> = status
-        .iter()
-        .chain(authored)
-        .copied()
-        .map(Point::new)
-        .collect();
+    let mut placed: Vec<Point> = authored.iter().copied().map(Point::new).collect();
     let mut colors = [Color::from_rgb(0.0, 0.0, 0.0); Categorical::SLOTS];
     colors[..authored.len()].copy_from_slice(authored);
 
-    for color in &mut colors[authored.len()..] {
+    if authored.is_empty() {
+        let [_, chroma, hue, _] = Oklch::from(seed.accent).components();
+        let hue = if chroma < MINIMUM_ACCENT_CHROMA {
+            FALLBACK_HUE
+        } else {
+            hue
+        };
+        colors[0] = Color::from(Oklch::new(band.lightness, band.chroma, hue, 1.0));
+        placed.push(Point::new(colors[0]));
+    }
+
+    for color in &mut colors[placed.len()..] {
         let (next, _) = candidates
             .iter()
             .map(|candidate| {
@@ -369,6 +381,24 @@ mod tests {
     }
 
     #[test]
+    fn first_two_resolved_slots_stay_distinct() {
+        for theme in [Theme::default_dark(), Theme::default_light()] {
+            let categorical = theme.colors().categorical;
+            let [first, second] = [0, 1].map(|index| categorical.all()[index].solid.active.color);
+
+            assert!(oklab_distance(first, second) > 0.05);
+            for simulation in [PROTANOPIA, DEUTERANOPIA, TRITANOPIA] {
+                assert!(
+                    oklab_distance(
+                        first.transform_linear(simulation),
+                        second.transform_linear(simulation),
+                    ) > 0.05
+                );
+            }
+        }
+    }
+
+    #[test]
     fn deficient_vision_simulations_preserve_neutrals_and_merge_red_with_green() {
         let white = Color::from_rgb(1.0, 1.0, 1.0);
         let red = Color::from(Oklch::new(0.6, 0.12, 30.0, 1.0));
@@ -415,13 +445,24 @@ mod tests {
         for polarity in [Polarity::Dark, Polarity::Light] {
             let definition = Definition::default_for(polarity);
             let colors = base_colors(&definition.seed, &[]);
-            let seed = definition.seed;
-            let mut all = vec![seed.accent, seed.success, seed.warning, seed.danger];
-            all.extend(colors);
 
             // Spacing slots for color-deficient vision costs some typical-vision spacing.
             assert!(minimum_pairwise_distance(&colors) > 0.04);
-            assert!(minimum_pairwise_distance(&all) > 0.03);
+        }
+    }
+
+    #[test]
+    fn unauthored_palette_starts_at_the_accent_hue_in_the_band() {
+        let mut seed = Definition::default_for(Polarity::Dark).seed;
+        let accent_hue = Oklch::from(seed.accent).components()[2];
+        let near_neutral = Color::from(Oklch::new(0.6, 0.005, 60.0, 1.0));
+
+        for (accent, expected_hue) in [(seed.accent, accent_hue), (near_neutral, FALLBACK_HUE)] {
+            seed.accent = accent;
+            let band = Band::of(&[seed.accent, seed.success, seed.warning, seed.danger]);
+            let expected = Color::from(Oklch::new(band.lightness, band.chroma, expected_hue, 1.0));
+
+            assert_eq!(base_colors(&seed, &[])[0], expected);
         }
     }
 

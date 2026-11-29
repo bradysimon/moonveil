@@ -703,14 +703,14 @@ where
     }
 
     fn is_transitioning(&self, state: &WidgetState) -> bool {
-        self.animate && state.is_animating(state.now)
+        self.animate && (state.panel.value() != self.open || state.is_animating(state.now))
     }
 
     fn did_close(&self, state: &WidgetState) -> bool {
         self.animate
             && !self.open
             && state.was_open
-            && !state.is_animating(state.now)
+            && !self.is_transitioning(state)
             && self.underlay_progress(state) <= f32::EPSILON
             && self.panel_progress(state) <= f32::EPSILON
     }
@@ -718,7 +718,7 @@ where
     fn did_open(&self, state: &WidgetState) -> bool {
         self.open
             && (!self.animate
-                || (!state.is_animating(state.now)
+                || (!self.is_transitioning(state)
                     && self.underlay_progress(state) >= 1.0 - f32::EPSILON
                     && self.panel_progress(state) >= 1.0 - f32::EPSILON))
     }
@@ -796,24 +796,15 @@ where
 
         if let Event::Window(window::Event::RedrawRequested(now)) = event {
             state.now = *now;
-        }
-
-        let was_animating = state.is_animating(state.now);
-        if self.animate {
-            state.panel.go_mut(self.open, state.now);
-            state.underlay.go_mut(self.open, state.now);
-        }
-
-        if self.animate {
-            let is_animating = state.is_animating(state.now);
-
-            if matches!(event, Event::Window(window::Event::RedrawRequested(_))) {
-                if is_animating {
+            if self.animate {
+                state.panel.go_mut(self.open, state.now);
+                state.underlay.go_mut(self.open, state.now);
+                if state.is_animating(state.now) {
                     shell.request_redraw();
                 }
-            } else if !was_animating && is_animating {
-                shell.request_redraw();
             }
+        } else if self.animate && state.panel.value() != self.open {
+            shell.request_redraw();
         }
 
         if self.did_open(state) && !state.opened_emitted {

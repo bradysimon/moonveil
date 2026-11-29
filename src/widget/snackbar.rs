@@ -838,20 +838,18 @@ where
             1.0
         };
 
-        renderer.with_translation(
-            Vector::new(0.0, slide_offset(self.position, progress)),
-            |renderer| {
-                self.content.draw(
-                    &tree.children[0],
-                    renderer,
-                    theme,
-                    style,
-                    layout,
-                    cursor,
-                    viewport,
-                );
-            },
-        );
+        let translation = Vector::new(0.0, slide_offset(self.position, progress));
+        renderer.with_translation(translation, |renderer| {
+            self.content.draw(
+                &tree.children[0],
+                renderer,
+                theme,
+                style,
+                layout,
+                cursor,
+                &(*viewport - translation),
+            );
+        });
     }
 
     fn mouse_interaction(
@@ -980,42 +978,79 @@ where
     ) {
         let snackbar_style = self.class.style(theme);
         let bounds = layout.bounds();
-
-        let background = match snackbar_style.card.background {
-            Some(Background::Color(card_color)) => {
-                let indicator_end = (INDICATOR_WIDTH / bounds.width.max(INDICATOR_WIDTH)).min(1.0);
-                let transition_end = (indicator_end + 1.0 / bounds.width.max(1.0)).min(1.0);
-                let gradient = iced_core::gradient::Linear::new(std::f32::consts::FRAC_PI_2)
-                    .add_stop(0.0, snackbar_style.indicator)
-                    .add_stop(indicator_end, snackbar_style.indicator)
-                    .add_stop(transition_end, card_color)
-                    .add_stop(1.0, card_color);
-
-                Background::Gradient(gradient.into())
-            }
-            Some(background) => background,
-            None => Background::Color(Color::TRANSPARENT),
+        let quad = Quad {
+            bounds,
+            border: snackbar_style.card.border,
+            shadow: snackbar_style.card.shadow,
+            snap: snackbar_style.card.snap,
+        };
+        let draw_content = |renderer: &mut Renderer| {
+            self.content.draw(
+                &tree.children[0],
+                renderer,
+                theme,
+                style,
+                layout,
+                cursor,
+                viewport,
+            );
         };
 
-        renderer.fill_quad(
-            Quad {
-                bounds,
-                border: snackbar_style.card.border,
-                shadow: snackbar_style.card.shadow,
-                snap: snackbar_style.card.snap,
-            },
-            background,
-        );
+        match snackbar_style.card.background {
+            Some(background @ Background::Color(_)) if bounds.width > INDICATOR_WIDTH => {
+                if quad.shadow.color.a > 0.0 {
+                    renderer.fill_quad(
+                        Quad {
+                            border: quad.border.width(0),
+                            ..quad
+                        },
+                        Color::TRANSPARENT,
+                    );
+                }
 
-        self.content.draw(
-            &tree.children[0],
-            renderer,
-            theme,
-            style,
-            layout,
-            cursor,
-            viewport,
-        );
+                let Some(paint_bounds) = bounds.expand(1.0).intersection(viewport) else {
+                    return;
+                };
+                let paint_end = paint_bounds.x + paint_bounds.width;
+                let indicator_end = (bounds.x + INDICATOR_WIDTH).clamp(paint_bounds.x, paint_end);
+                let indicator_clip = Rectangle {
+                    width: indicator_end - paint_bounds.x,
+                    ..paint_bounds
+                };
+                let body_clip = Rectangle {
+                    x: indicator_end,
+                    width: paint_end - indicator_end,
+                    ..paint_bounds
+                };
+                let quad = Quad {
+                    shadow: Default::default(),
+                    ..quad
+                };
+
+                if indicator_clip.width > 0.0 {
+                    renderer.with_layer(indicator_clip, |renderer| {
+                        renderer.fill_quad(quad, snackbar_style.indicator);
+                    });
+                }
+                if body_clip.width > 0.0 {
+                    renderer.with_layer(body_clip, |renderer| {
+                        renderer.fill_quad(quad, background);
+                    });
+                }
+                renderer.with_layer(paint_bounds, draw_content);
+            }
+            Some(Background::Color(_)) => {
+                renderer.fill_quad(quad, snackbar_style.indicator);
+                draw_content(renderer);
+            }
+            background => {
+                renderer.fill_quad(
+                    quad,
+                    background.unwrap_or(Background::Color(Color::TRANSPARENT)),
+                );
+                draw_content(renderer);
+            }
+        }
     }
 
     fn mouse_interaction(

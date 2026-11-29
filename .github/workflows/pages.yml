@@ -1,0 +1,50 @@
+name: Deploy Gallery to Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hecrj/setup-rust-action@v2
+      - name: Install WASM build tools
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo install --locked --version 0.21.14 trunk
+      - name: Configure Pages
+        id: pages
+        uses: actions/configure-pages@v5
+      - name: Build gallery
+        env:
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: >-
+          trunk build examples/gallery/index.html --release --locked
+          --public-url "${PAGES_BASE_PATH%/}/" --dist "$PWD/target/gallery-pages"
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: target/gallery-pages
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

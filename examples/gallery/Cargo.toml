@@ -12,4 +12,4 @@ moonveil = { path = "../..", features = ["markdown", "highlighter"] }
 iced = { version = "0.15.0-dev", git = "https://github.com/iced-rs/iced", branch = "master", default-features = false, features = ["x11", "wayland"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-iced = { version = "0.15.0-dev", git = "https://github.com/iced-rs/iced", branch = "master", default-features = false, features = ["fira-sans"] }
+iced = { version = "0.15.0-dev", git = "https://github.com/iced-rs/iced", branch = "master", default-features = false, features = ["advanced", "fira-sans"] }

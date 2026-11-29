@@ -786,27 +786,22 @@ where
         viewport: &Rectangle,
     ) {
         let state = tree.state.downcast_mut::<AnimatedCardState>();
-        let was_animating = state.visibility.is_animating(state.now);
+        let pending_entrance = self.animate && state.created_at != Some(self.created_at);
 
         if let Event::Window(window::Event::RedrawRequested(now)) = event {
             state.now = *now;
-        }
+            if pending_entrance {
+                state.created_at = Some(self.created_at);
+                state.visibility = Animation::new(false)
+                    .duration(ANIMATION_DURATION)
+                    .easing(animation::Easing::EaseOut);
+                state.visibility.go_mut(true, state.now);
+            }
 
-        if self.animate && state.created_at != Some(self.created_at) {
-            state.created_at = Some(self.created_at);
-            state.visibility = Animation::new(false)
-                .duration(ANIMATION_DURATION)
-                .easing(animation::Easing::EaseOut);
-            state.visibility.go_mut(true, state.now);
-        }
-
-        let is_animating = state.visibility.is_animating(state.now);
-
-        if matches!(event, Event::Window(window::Event::RedrawRequested(_))) {
-            if is_animating {
+            if self.animate && state.visibility.is_animating(state.now) {
                 shell.request_redraw();
             }
-        } else if !was_animating && is_animating {
+        } else if pending_entrance {
             shell.request_redraw();
         }
 

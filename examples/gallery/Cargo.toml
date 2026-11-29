@@ -7,3 +7,6 @@ publish = false
 [dependencies]
 iced = { version = "0.15.0-dev", git = "https://github.com/iced-rs/iced", branch = "master", default-features = false, features = ["wgpu", "web-colors", "thread-pool", "svg"] }
 moonveil = { path = "../..", features = ["markdown", "highlighter"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+iced = { version = "0.15.0-dev", git = "https://github.com/iced-rs/iced", branch = "master", default-features = false, features = ["x11", "wayland"] }

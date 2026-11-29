@@ -84,7 +84,7 @@ pub(crate) fn sidebar(gallery: &Gallery) -> impl Widget<Message> + '_ {
             text("SECTIONS")
                 .size(text::Size::Label)
                 .class(text::Variant::Muted),
-            navigation,
+            scrollable(navigation).spacing(4),
         ]
         .spacing(spacing::MD),
     )

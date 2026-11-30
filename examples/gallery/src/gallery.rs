@@ -58,7 +58,7 @@ impl Gallery {
             endpoint: String::from("ftp://invalid.example"),
             code_value: String::from("MOONVEIL_LOG=debug"),
             notes: text_editor::Content::with_text(
-                "[deploy]\nregion = \"us-east-1\"\nstrategy = \"rolling\"",
+                "- Improved deployment previews\n- Added environment filters\n- Fixed alert threshold display",
             ),
             markdown_source: text_editor::Content::with_text(sections::markdown::MARKDOWN_SAMPLE),
             markdown: markdown::Content::parse(sections::markdown::MARKDOWN_SAMPLE),

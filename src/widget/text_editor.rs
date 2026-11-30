@@ -1,6 +1,9 @@
 //! Text editors display a multi-line text input for text editing.
 
-use crate::{Theme, widget::field};
+use crate::{
+    Theme,
+    widget::{field, text},
+};
 
 pub use iced_core::widget::Id;
 pub use iced_widget::text_editor::{
@@ -23,7 +26,7 @@ where
     Message: Clone,
     Renderer: iced_core::text::Renderer,
 {
-    TextEditor::new(content)
+    TextEditor::new(content).size(text::Size::default())
 }
 
 #[cfg(feature = "highlighter")]

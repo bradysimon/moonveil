@@ -4,7 +4,7 @@ use std::fmt::Display;
 
 use crate::{
     Theme,
-    widget::{overlay::menu, text_input},
+    widget::{overlay::menu, text, text_input},
 };
 
 pub use iced_widget::combo_box::{Catalog, State};
@@ -24,7 +24,7 @@ pub fn combo_box<'a, T, Message>(
 where
     T: Display + Clone,
 {
-    ComboBox::new(state, placeholder, selection, on_selected)
+    ComboBox::new(state, placeholder, selection, on_selected).size(text::Size::default())
 }
 
 /// A built-in Moonveil combo box style.

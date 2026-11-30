@@ -5,7 +5,7 @@ use std::borrow::Borrow;
 use crate::{
     Theme,
     token::{Interaction, Surface},
-    widget::overlay::menu,
+    widget::{overlay::menu, text},
 };
 use iced_core::{Background, Border};
 
@@ -28,7 +28,7 @@ where
     Selected: Borrow<Item> + 'a,
     Message: Clone,
 {
-    PickList::new(selected, options, to_string)
+    PickList::new(selected, options, to_string).text_size(text::Size::default())
 }
 
 /// A built-in Moonveil pick list style.

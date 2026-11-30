@@ -1,6 +1,9 @@
 //! Text inputs using Moonveil's concrete theme and resolved field tokens.
 
-use crate::{Theme, widget::field};
+use crate::{
+    Theme,
+    widget::{field, text},
+};
 
 pub use iced_core::widget::Id;
 pub use iced_widget::text_input::{Catalog, Status, Style};
@@ -19,7 +22,7 @@ pub fn text_input<'a, Message>(
 where
     Message: Clone,
 {
-    TextInput::new(placeholder, value)
+    TextInput::new(placeholder, value).size(text::Size::default())
 }
 
 /// A built-in Moonveil text input style.

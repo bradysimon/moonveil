@@ -1,20 +1,18 @@
 use crate::gallery::Gallery;
 use crate::message::Message;
 use crate::shared::Field;
-use crate::ui::{band, matrix_label, page, panel, section_heading};
-use iced::Length::Fill;
-use iced::{Alignment, Length};
+use crate::ui::{band, page, panel, section_heading};
+use iced::Length;
 use moonveil::Widget;
 use moonveil::spacing;
+use moonveil::widget::column;
 use moonveil::widget::text::TextExt as _;
 use moonveil::widget::{Labeled, labeled, text, text_editor, text_input};
-use moonveil::widget::{column, row};
 
 pub(super) fn fields(gallery: &Gallery) -> impl Widget<Message> + '_ {
     page([
         panel(section_heading("FIELD CATALOGS", "Structured input", None)).boxed(),
         band([live_fields(gallery).boxed(), live_editor(gallery).boxed()]).boxed(),
-        field_state_matrix(gallery).boxed(),
     ])
 }
 
@@ -101,70 +99,4 @@ fn live_editor(gallery: &Gallery) -> impl Widget<Message> + '_ {
         .spacing(9),
     )
     .width(Length::FillPortion(2))
-}
-
-fn field_state_matrix(gallery: &Gallery) -> impl Widget<Message> + '_ {
-    panel(
-        column![
-            row![
-                text("STATE")
-                    .size(text::Size::Label.sm())
-                    .class(text::Variant::Muted)
-                    .width(96),
-                matrix_label("TEXT INPUT"),
-                matrix_label("TEXT EDITOR"),
-            ]
-            .spacing(10),
-            field_state_row(gallery, "Active", text_input::Status::Active),
-            field_state_row(gallery, "Hovered", text_input::Status::Hovered),
-            field_state_row(
-                gallery,
-                "Focused",
-                text_input::Status::Focused { is_hovered: false },
-            ),
-            field_state_row(
-                gallery,
-                "Focus + hover",
-                text_input::Status::Focused { is_hovered: true },
-            ),
-            field_state_row(gallery, "Disabled", text_input::Status::Disabled),
-        ]
-        .spacing(spacing::SM),
-    )
-}
-
-fn field_state_row<'a>(
-    gallery: &'a Gallery,
-    label: &'static str,
-    status: text_input::Status,
-) -> impl Widget<Message> + 'a {
-    let editor_status = match status {
-        text_input::Status::Active => text_editor::Status::Active,
-        text_input::Status::Hovered => text_editor::Status::Hovered,
-        text_input::Status::Focused { is_hovered } => text_editor::Status::Focused { is_hovered },
-        text_input::Status::Disabled => text_editor::Status::Disabled,
-    };
-
-    row![
-        text(label)
-            .size(text::Size::Label)
-            .class(text::Variant::Muted)
-            .width(96),
-        text_input("Placeholder", "Example value")
-            .on_input(|_| Message::Action)
-            .style(move |theme, _| {
-                text_input::appearance(theme, status, text_input::Variant::Standard)
-            })
-            .padding([6, 9])
-            .width(Fill),
-        text_editor(&gallery.notes)
-            .on_action(Message::EditNotes)
-            .style(move |theme, _| {
-                text_editor::appearance(theme, editor_status, text_editor::Variant::Standard)
-            })
-            .height(34)
-            .padding([6, 9]),
-    ]
-    .spacing(10)
-    .align_y(Alignment::Center)
 }

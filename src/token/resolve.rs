@@ -32,7 +32,7 @@ impl Colors {
     pub fn resolve(definition: &Definition) -> Result<Self, ResolveError> {
         validate_definition(definition)?;
 
-        let targets = definition.profile.targets();
+        let targets = definition.contrast.targets();
         let high_emphasis = targets.normal_text >= 7.0 || targets.boundary >= 4.5;
         let surfaces = resolve_surfaces(definition);
         validate_surfaces(&surfaces, definition.polarity)?;
@@ -255,7 +255,7 @@ impl Colors {
     }
 
     fn validate(&self, definition: &Definition) -> Result<(), ResolveError> {
-        let targets = definition.profile.targets();
+        let targets = definition.contrast.targets();
         let neutral = neutral_backgrounds(&self.surfaces);
         let interactive =
             interactive_backgrounds(&neutral, self.interaction.hover, self.interaction.pressed);
@@ -356,7 +356,7 @@ impl Colors {
 }
 
 fn validate_definition(definition: &Definition) -> Result<(), ResolveError> {
-    let targets = definition.profile.targets();
+    let targets = definition.contrast.targets();
     for (target, value, optional) in [
         ("normal_text", targets.normal_text, false),
         ("large_text", targets.large_text, false),
@@ -673,7 +673,7 @@ mod tests {
                     content(role),
                     foreground,
                     &interactive,
-                    definition.profile.targets().normal_text,
+                    definition.contrast.targets().normal_text,
                 )
                 .unwrap();
             }

@@ -129,7 +129,7 @@ pub struct Definition {
     /// The polarity of the theme, either dark or light.
     pub polarity: Polarity,
     /// The contrast profile used to derive resolved tokens.
-    pub profile: Contrast,
+    pub contrast: Contrast,
     /// The seed colors that derive resolved tokens.
     pub seed: Seed,
     /// Authored categorical colors; remaining slots are generated.
@@ -145,11 +145,11 @@ pub struct Definition {
 impl Definition {
     /// Creates a theme definition with Moonveil's standard radii, borders, and
     /// shadows for the given [`Polarity`].
-    pub fn new(metadata: Metadata, polarity: Polarity, profile: Contrast, seed: Seed) -> Self {
+    pub fn new(metadata: Metadata, polarity: Polarity, contrast: Contrast, seed: Seed) -> Self {
         Self {
             metadata,
             polarity,
-            profile,
+            contrast,
             seed,
             categorical: CategoricalSeeds::EMPTY,
             radius: Radii::STANDARD,
@@ -513,7 +513,7 @@ mod tests {
 
         assert_eq!(theme.definition(), &definition);
         assert_eq!(theme.name(), "Moonveil High Contrast");
-        assert_eq!(theme.definition().profile, Contrast::High);
+        assert_eq!(theme.definition().contrast, Contrast::High);
         assert_eq!(theme.definition().seed.background, color!(0x090a0c));
         assert_eq!(theme.definition().seed.accent, color!(0x8dd2ff));
         assert_eq!(theme.appearance().border, BorderWidths::STRONG);

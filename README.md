@@ -3,6 +3,8 @@
 A custom theme and design framework for [iced](https://github.com/iced-rs/iced), 
 with both styled versions of standard `iced` widgets and custom widgets.
 
+![Gallery](./gallery.png)
+
 Check out the wasm build of the Moonveil gallery to see what it offers, or
 clone the project and run `cargo run -p gallery` to see it locally. Use a
 desktop browser with WebGPU support for the wasm site for the best experience 

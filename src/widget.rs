@@ -10,6 +10,7 @@ pub mod combo_box;
 mod composed;
 pub mod container;
 pub mod context_menu;
+/// Macros for widgets that forward everything to a single inner widget.
 mod delegate;
 pub mod dialog;
 pub mod dropdown;

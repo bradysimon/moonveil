@@ -1,6 +1,6 @@
 use crate::message::Message;
 use crate::ui::{matrix_label, page, panel, section_heading};
-use iced::Alignment;
+use iced::Alignment::{self, Center};
 use iced::Length::Fill;
 use moonveil::Widget;
 use moonveil::widget::text::TextExt as _;
@@ -17,6 +17,7 @@ pub(super) fn actions() -> impl Widget<Message> + 'static {
         ))
         .boxed(),
         panel(live_actions()).boxed(),
+        panel(button_sizes()).boxed(),
         panel(
             column![
                 matrix_heading(),
@@ -99,6 +100,22 @@ fn live_actions() -> impl Widget<Message> + 'static {
     )
     .class(container::Variant::Transparent)
     .width(Fill)
+}
+
+fn button_sizes() -> impl Widget<Message> + 'static {
+    column![
+        text("BUTTON SIZES")
+            .size(text::Size::Label)
+            .class(text::Variant::Decorative),
+        row![
+            button::small("Small").on_press(Message::Action),
+            button(text("Medium").size(text::Size::Body)).on_press(Message::Action),
+            button::large("Large").on_press(Message::Action),
+        ]
+        .spacing(spacing::SM)
+        .align_y(Center),
+    ]
+    .spacing(spacing::SM)
 }
 
 fn matrix_heading() -> impl Widget<Message> + 'static {

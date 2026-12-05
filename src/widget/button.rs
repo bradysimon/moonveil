@@ -1,21 +1,259 @@
-//! A button using Moonveil's concrete theme and resolved tokens.
+//! A button using Moonveil's theme.
 
+use super::delegate;
+use crate::widget::text::Size as TextSize;
 use crate::{
-    Color, Theme,
+    Color, Theme, Widget,
     token::{Fill, Interaction, Pair, Semantic, Surface},
+    widget::Text,
 };
-use iced_core::{Background, Border};
+use iced_core::{Background, Border, Length, Padding, Pixels, text::IntoFragment, widget::Meta};
 
 pub use crate::token::Intent;
 pub use iced_widget::button::{Catalog, Status, Style};
 
 pub type StyleFn<'a> = iced_widget::button::StyleFn<'a, Theme>;
 
-pub type Button<'a, Message, W> = iced_widget::Button<'a, Message, W, Theme>;
+/// A widget that produces a message when pressed.
+pub struct Button<'a, Message, W> {
+    inner: iced_widget::Button<'a, Message, W, Theme>,
+    /// The button's size, which affects a few style properties.
+    ///
+    /// Determines the button's default padding and text size,
+    /// and tweaks the border radius of built-in variants.
+    size: Size,
+}
 
-/// Creates a button using Moonveil's concrete theme.
+impl<'a, Message, W> Button<'a, Message, W> {
+    /// Creates a button that produces a message when pressed.
+    pub fn new(content: W) -> Self {
+        Self {
+            inner: iced_widget::Button::new(content),
+            size: Size::Medium,
+        }
+    }
+
+    /// Creates a button with a specified `size`.
+    ///
+    /// The size determines the button's default padding and text size,
+    /// and tweaks the border radius of built-in variants.
+    fn sized(content: W, size: Size) -> Self {
+        Self {
+            size,
+            ..Self::new(content)
+        }
+        .padding(size.padding())
+    }
+
+    /// Sets the button's width.
+    pub fn width(mut self, width: impl Into<Length>) -> Self {
+        self.inner = self.inner.width(width);
+        self
+    }
+
+    /// Sets the button's height.
+    pub fn height(mut self, height: impl Into<Length>) -> Self {
+        self.inner = self.inner.height(height);
+        self
+    }
+
+    /// Overrides the button's padding without changing its style.
+    pub fn padding(mut self, padding: impl Into<Padding>) -> Self {
+        self.inner = self.inner.padding(padding);
+        self
+    }
+
+    /// Sets the message produced when the button is pressed.
+    pub fn on_press(mut self, message: Message) -> Self {
+        self.inner = self.inner.on_press(message);
+        self
+    }
+
+    /// Sets a closure that produces a message when the button is pressed.
+    pub fn on_press_with(mut self, on_press: impl Fn() -> Message + 'a) -> Self {
+        self.inner = self.inner.on_press_with(on_press);
+        self
+    }
+
+    /// Sets the press message, or disables the button if `None`.
+    pub fn on_press_maybe(mut self, message: Option<Message>) -> Self {
+        self.inner = self.inner.on_press_maybe(message);
+        self
+    }
+
+    /// Sets the press closure, or disables the button if `None`.
+    pub fn on_press_maybe_with(mut self, on_press: Option<impl Fn() -> Message + 'a>) -> Self {
+        self.inner = self.inner.on_press_maybe_with(on_press);
+        self
+    }
+
+    /// Sets whether overflowing content is clipped.
+    pub fn clip(mut self, clip: bool) -> Self {
+        self.inner = self.inner.clip(clip);
+        self
+    }
+
+    /// Sets a custom style, including the border radius.
+    #[must_use]
+    pub fn style(mut self, style: impl Fn(&Theme, Status) -> Style + 'a) -> Self {
+        self.inner = self.inner.style(style);
+        self
+    }
+
+    /// Changes the style class. Use [`Variant`] to select a style.
+    ///
+    /// ```
+    /// use moonveil::widget::button;
+    ///
+    /// let cancel = button::small("Cancel")
+    ///     .class(button::Variant::Secondary)
+    ///     .on_press(());
+    /// ```
+    #[must_use]
+    pub fn class(mut self, class: impl Into<Class<'a>>) -> Self {
+        let class = match class.into() {
+            Class::Variant(variant) => Class::Sized {
+                variant,
+                size: self.size,
+            },
+            class => class,
+        };
+        self.inner = self.inner.class(class);
+        self
+    }
+}
+
+impl<Message, W> Meta for Button<'_, Message, W> {
+    delegate::meta!(inner);
+}
+
+impl<'a, Message, W, Renderer> iced_core::Widget<Message, Theme, Renderer>
+    for Button<'a, Message, W>
+where
+    Message: 'a + Clone,
+    W: iced_core::Widget<Message, Theme, Renderer>,
+    Renderer: 'a + iced_core::Renderer,
+{
+    delegate::widget!(inner);
+}
+
+/// The size of the button, which affects its default padding and text size,
+/// and tweaks the border radius of built-in variants.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub enum Size {
+    Small,
+    #[default]
+    Medium,
+    Large,
+}
+
+impl From<Size> for Pixels {
+    fn from(value: Size) -> Self {
+        match value {
+            Size::Small => Pixels(TextSize::Body.sm()),
+            Size::Medium => Pixels(TextSize::Body.md()),
+            Size::Large => Pixels(TextSize::Body.lg()),
+        }
+    }
+}
+
+impl Size {
+    /// Returns the default amount of padding for this button size.
+    pub fn padding(&self) -> Padding {
+        match self {
+            Size::Small => PADDING_SM,
+            Size::Medium => PADDING_MD,
+            Size::Large => PADDING_LG,
+        }
+    }
+
+    /// The border radius to use for this button size.
+    /// Smaller buttons use a smaller radius to ensure they're not overly rounded.
+    fn radius(self, theme: &Theme) -> f32 {
+        let radius = &theme.appearance().radius;
+        match self {
+            Size::Small => radius.xs,
+            _ => radius.sm,
+        }
+    }
+}
+
+/// Padding for [`small`] buttons.
+pub const PADDING_SM: Padding = Padding {
+    top: 2.0,
+    bottom: 2.0,
+    left: 6.0,
+    right: 6.0,
+};
+
+/// Padding for the default button.
+pub const PADDING_MD: Padding = Padding {
+    top: 4.0,
+    bottom: 4.0,
+    left: 8.0,
+    right: 8.0,
+};
+
+/// Padding for [`large`] buttons.
+pub const PADDING_LG: Padding = Padding {
+    top: 6.0,
+    bottom: 6.0,
+    left: 12.0,
+    right: 12.0,
+};
+
+/// A wrapper for custom button content; any `Widget`.
+pub struct Custom<W>(pub W);
+
+/// Allows customizing text size when using [`small`] and [`large`] buttons.
+/// Normal widgets are unaffected.
+pub trait IntoButtonContent<'a> {
+    type Child;
+
+    fn into_child(self, label_size: f32) -> Self::Child;
+}
+
+impl<'a, T: IntoFragment<'a>> IntoButtonContent<'a> for T {
+    type Child = Text<'a>;
+
+    fn into_child(self, label_size: f32) -> Self::Child {
+        iced_widget::text(self).size(label_size)
+    }
+}
+
+impl<'a, W> IntoButtonContent<'a> for Custom<W> {
+    type Child = W;
+
+    fn into_child(self, _: f32) -> Self::Child {
+        self.0
+    }
+}
+
+/// Creates a [`Button`].
+///
+/// Use [`small`] or [`large`] if you want differently sized buttons.
 pub fn button<'a, Message, W>(content: W) -> Button<'a, Message, W> {
-    Button::new(content)
+    Button::new(content).padding(PADDING_MD)
+}
+
+/// Creates a button with small padding, label text (if given text), and radius.
+pub fn small<'a, Message, Content>(content: Content) -> Button<'a, Message, Content::Child>
+where
+    Content: IntoButtonContent<'a>,
+    Content::Child: Widget<Message>,
+{
+    let size = Size::Small;
+    Button::sized(content.into_child(Pixels::from(size).0), size)
+}
+
+/// Creates a button with large padding, label text (if given text), and radius.
+pub fn large<'a, Message, Content>(content: Content) -> Button<'a, Message, Content::Child>
+where
+    Content: IntoButtonContent<'a>,
+    Content::Child: Widget<Message>,
+{
+    let size = Size::Large;
+    Button::sized(content.into_child(Pixels::from(size).0), size)
 }
 
 /// The visual treatment of a semantic button.
@@ -60,6 +298,8 @@ pub enum Variant {
 pub enum Class<'a> {
     /// A built-in, allocation-free Moonveil variant.
     Variant(Variant),
+    /// Adjusts the button size and border radius.
+    Sized { variant: Variant, size: Size },
     /// A downstream custom style function.
     Custom(StyleFn<'a>),
 }
@@ -92,6 +332,11 @@ impl Catalog for Theme {
     fn style(&self, class: &Self::Class<'_>, status: Status) -> Style {
         match class {
             Class::Variant(variant) => appearance(self, status, *variant),
+            Class::Sized { variant, size } => {
+                let mut style = appearance(self, status, *variant);
+                style.border.radius = size.radius(self).into();
+                style
+            }
             Class::Custom(style) => style(self, status),
         }
     }

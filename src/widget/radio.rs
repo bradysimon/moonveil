@@ -82,7 +82,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the resolved style for a built-in radio variant and status.
+/// Returns the style for a built-in radio variant and status.
 pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
     let is_selected = match status {
         Status::Active { is_selected } | Status::Hovered { is_selected } => is_selected,

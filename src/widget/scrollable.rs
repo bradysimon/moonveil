@@ -1,4 +1,4 @@
-//! Scrollable regions using Moonveil's concrete theme and resolved surface tokens.
+//! Scrollable regions using Moonveil's theme.
 
 use crate::{Theme, token::Surface};
 use iced_core::{Background, Border};
@@ -83,7 +83,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the resolved style for a built-in scrollable variant and status.
+/// Returns the style for a built-in scrollable variant and status.
 pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
     let (horizontal_emphasis, vertical_emphasis, horizontal_disabled, vertical_disabled) =
         match status {

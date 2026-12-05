@@ -79,7 +79,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the resolved style for a built-in menu variant.
+/// Returns the style for a built-in menu variant.
 pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     let border = match variant {
         Variant::Standard => theme.colors().borders.standard,

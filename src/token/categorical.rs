@@ -100,7 +100,7 @@ pub struct Categorical {
 }
 
 impl Categorical {
-    /// The number of resolved categorical slots.
+    /// The number of categorical slots.
     pub const SLOTS: usize = 8;
 
     pub(super) fn resolve(
@@ -132,7 +132,7 @@ impl Categorical {
         &self.slots
     }
 
-    /// Returns only the slots resolved from theme-authored colors.
+    /// Returns only the slots from theme-authored colors.
     pub fn authored(&self) -> &[Semantic] {
         &self.slots[..self.authored]
     }

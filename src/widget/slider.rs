@@ -1,4 +1,4 @@
-//! Sliders using Moonveil's concrete theme and resolved indicator tokens.
+//! Sliders using Moonveil's theme.
 
 use std::ops::RangeInclusive;
 
@@ -101,7 +101,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the resolved style for a built-in slider variant and status.
+/// Returns the style for a built-in slider variant and status.
 pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
     let semantic = match variant {
         Variant::Standard => theme.colors().accent,

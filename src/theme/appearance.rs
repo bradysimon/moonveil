@@ -1,4 +1,4 @@
-//! Non-color appearance values and resolved effects.
+//! Non-color appearance values and effects.
 
 use crate::{Color, Polarity, theme::Definition};
 use iced_anim::Animate;
@@ -12,7 +12,7 @@ pub struct Appearance {
     pub radius: Radii,
     /// Border width scale.
     pub border: BorderWidths,
-    /// Resolved shadow roles.
+    /// Shadow roles.
     pub shadow: Shadows,
 }
 
@@ -196,7 +196,7 @@ impl Elevation {
     }
 }
 
-/// A resolved shadow that maps directly to Iced's shadow.
+/// A shadow that maps directly to Iced's shadow.
 #[derive(Debug, Clone, Copy, PartialEq, Animate)]
 pub struct Shadow {
     pub color: Color,

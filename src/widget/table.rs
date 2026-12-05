@@ -92,7 +92,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the resolved style for a built-in table variant.
+/// Returns the style for a built-in table variant.
 pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     let color = match variant {
         Variant::Standard => theme.colors().borders.standard,

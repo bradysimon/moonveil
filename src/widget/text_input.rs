@@ -1,4 +1,4 @@
-//! Text inputs using Moonveil's concrete theme and resolved field tokens.
+//! Text inputs using Moonveil's theme.
 
 use crate::{
     Theme,
@@ -81,7 +81,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the resolved style for a built-in text input variant and status.
+/// Returns the style for a built-in text input variant and status.
 pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
     let appearance = field::appearance(theme, field_status(status), field_variant(variant));
 

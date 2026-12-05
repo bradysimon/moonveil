@@ -1,4 +1,4 @@
-//! Menu overlays using Moonveil's concrete theme and resolved overlay tokens.
+//! Menu overlays using Moonveil's theme.
 
 use crate::{
     Theme,
@@ -63,7 +63,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the resolved style for a built-in menu variant.
+/// Returns the style for a built-in menu variant.
 pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     let (border_color, border_width) = match variant {
         Variant::Standard => (

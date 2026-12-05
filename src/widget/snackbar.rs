@@ -242,10 +242,10 @@ impl<AppMessage> State<AppMessage> {
     }
 }
 
-/// The resolved visual style of a snackbar card.
+/// The visual style of a snackbar card.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Style {
-    /// The resolved card container style.
+    /// The card container style.
     pub card: iced_widget::container::Style,
     /// The snackbar title color.
     pub title: Color,
@@ -260,9 +260,9 @@ pub type StyleFn<'a> = Box<dyn Fn(&Theme) -> Style + 'a>;
 
 /// A built-in variant or downstream custom style function.
 pub enum Class<'a> {
-    /// A built-in, allocation-free Moonveil variant.
+    /// A built-in style.
     Variant(Variant),
-    /// A downstream custom style function.
+    /// A custom style function.
     Custom(StyleFn<'a>),
 }
 
@@ -335,7 +335,7 @@ impl SharedClass<'_> {
     }
 }
 
-/// Returns the resolved style for a built-in snackbar variant.
+/// Returns the style for a built-in snackbar variant.
 pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     let indicator = match variant {
         Variant::Primary => theme.colors().accent.indicator,
@@ -442,7 +442,7 @@ where
         self
     }
 
-    /// Overrides every entry with a custom resolved style.
+    /// Overrides every entry with a custom style.
     #[must_use]
     pub fn style(mut self, style: impl Fn(&Theme) -> Style + 'a) -> Self {
         self.inner

@@ -74,7 +74,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the resolved style for a built-in rule variant.
+/// Returns the style for a built-in rule variant.
 pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     let color = match variant {
         Variant::Subtle => theme.colors().borders.subtle,

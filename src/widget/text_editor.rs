@@ -112,7 +112,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the resolved style for a built-in text editor variant and status.
+/// Returns the style for a built-in text editor variant and status.
 pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
     let appearance = field::appearance(theme, field_status(status), field_variant(variant));
 

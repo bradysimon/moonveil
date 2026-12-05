@@ -1,4 +1,4 @@
-//! Resolved color tokens.
+//! Color tokens.
 
 use std::{error::Error, fmt};
 
@@ -127,7 +127,7 @@ impl SyntaxRole {
     ];
 }
 
-/// A resolved token identified in a resolution error.
+/// A token identified in a resolution error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TokenRole {
@@ -212,7 +212,7 @@ impl fmt::Display for TokenRole {
     }
 }
 
-/// An error encountered while deriving or validating resolved color tokens.
+/// An error encountered while deriving or validating color tokens.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum ResolveError {
@@ -243,7 +243,7 @@ pub enum ResolveError {
         first: &'static str,
         /// The second adjacent surface.
         second: &'static str,
-        /// Their resolved Oklch lightness difference.
+        /// Their Oklch lightness difference.
         difference: f32,
         /// The minimum accepted Oklch lightness difference.
         minimum: f32,
@@ -257,7 +257,7 @@ pub enum ResolveError {
         /// The required WCAG contrast ratio.
         minimum_ratio: f32,
     },
-    /// A resolved token failed final contrast validation.
+    /// A token failed final contrast validation.
     ContrastViolation {
         /// The token being validated.
         token: TokenRole,
@@ -342,7 +342,7 @@ pub struct Surfaces {
 }
 
 impl Surfaces {
-    /// Returns the resolved color for an opaque neutral surface.
+    /// Returns the color for an opaque neutral surface.
     pub const fn get(&self, surface: Surface) -> Color {
         match surface {
             Surface::Sunken => self.sunken,
@@ -411,7 +411,7 @@ pub struct Interactions {
 }
 
 impl Interactions {
-    /// Returns the resolved overlay for an interaction state.
+    /// Returns the overlay for an interaction state.
     pub const fn get(&self, state: Interaction) -> Color {
         match state {
             Interaction::Hover => self.hover,
@@ -434,7 +434,7 @@ pub struct Pair {
     pub text: Color,
 }
 
-/// Resolved fill pairs for each interactive state.
+/// Fill pairs for each interactive state.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Animate)]
 pub struct Fill {
@@ -446,7 +446,7 @@ pub struct Fill {
     pub pressed: Pair,
 }
 
-/// Resolved roles for one semantic intent.
+/// Roles for one semantic intent.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Animate)]
 pub struct Semantic {
@@ -498,7 +498,7 @@ impl Syntax {
     }
 }
 
-/// All resolved color tokens for a theme.
+/// All color tokens for a theme.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Animate)]
 pub struct Colors {

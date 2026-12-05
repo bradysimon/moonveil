@@ -1,4 +1,4 @@
-//! Searchable combo boxes using Moonveil's concrete theme and resolved field tokens.
+//! Searchable combo boxes using Moonveil's theme.
 
 use std::fmt::Display;
 
@@ -66,12 +66,12 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the resolved input style for a built-in combo box variant and status.
+/// Returns the input style for a built-in combo box variant and status.
 pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
     text_input::appearance(theme, status, input_variant(variant))
 }
 
-/// Returns the resolved menu style for a built-in combo box variant.
+/// Returns the menu style for a built-in combo box variant.
 pub fn menu_appearance(theme: &Theme, variant: Variant) -> menu::Style {
     menu::appearance(theme, menu_variant(variant))
 }

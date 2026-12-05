@@ -1,4 +1,4 @@
-//! Text using Moonveil's concrete theme and resolved content tokens.
+//! Text using Moonveil's theme.
 
 pub mod size;
 
@@ -75,9 +75,9 @@ pub enum Variant {
 
 /// A built-in variant or downstream custom style function.
 pub enum Class<'a> {
-    /// A built-in, allocation-free Moonveil variant.
+    /// A built-in style.
     Variant(Variant),
-    /// A downstream custom style function.
+    /// A custom style function.
     Custom(StyleFn<'a>),
 }
 
@@ -118,7 +118,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the resolved style for a built-in text variant.
+/// Returns the style for a built-in text variant.
 pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     let color = match variant {
         Variant::Inherited => None,

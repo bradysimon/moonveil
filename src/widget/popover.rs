@@ -963,9 +963,9 @@ pub enum Variant {
 
 /// A built-in variant or downstream custom style function.
 pub enum Class<'a> {
-    /// A built-in, allocation-free Moonveil variant.
+    /// A built-in style.
     Variant(Variant),
-    /// A downstream custom style function.
+    /// A custom style function.
     Custom(StyleFn<'a>),
 }
 
@@ -1002,7 +1002,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the resolved style for a built-in popover variant.
+/// Returns the style for a built-in popover variant.
 pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     let standard = container::appearance(theme, container::Variant::Popover);
 

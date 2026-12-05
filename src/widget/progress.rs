@@ -180,7 +180,7 @@ impl Size {
     }
 }
 
-/// The resolved colors of an indeterminate indicator.
+/// The colors of an indeterminate indicator.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Style {
     /// The moving mark; `None` inherits the surrounding text color.
@@ -209,9 +209,9 @@ pub enum Variant {
 
 /// A built-in variant or downstream custom style function.
 pub enum Class<'a> {
-    /// A built-in, allocation-free Moonveil variant.
+    /// A built-in style.
     Variant(Variant),
-    /// A downstream custom style function.
+    /// A custom style function.
     Custom(StyleFn<'a>),
 }
 
@@ -260,7 +260,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the resolved style for a built-in progress variant.
+/// Returns the style for a built-in progress variant.
 pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     let colors = theme.colors();
     let track = Some(colors.interaction.pressed.into());

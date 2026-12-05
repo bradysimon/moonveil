@@ -1,4 +1,4 @@
-//! SVG images using Moonveil's concrete theme and resolved content tokens.
+//! SVG images using Moonveil's theme.
 
 use crate::{Theme, token::Intent};
 
@@ -73,7 +73,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the resolved style for a built-in SVG variant and status.
+/// Returns the style for a built-in SVG variant and status.
 pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
     let color = match variant {
         Variant::Original => None,

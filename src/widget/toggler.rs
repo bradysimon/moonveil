@@ -1,4 +1,4 @@
-//! Togglers using Moonveil's concrete theme and resolved control tokens.
+//! Togglers using Moonveil's theme.
 
 use crate::{
     Theme,
@@ -85,7 +85,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the resolved style for a built-in toggler variant and status.
+/// Returns the style for a built-in toggler variant and status.
 pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
     let is_toggled = match status {
         Status::Active { is_toggled }

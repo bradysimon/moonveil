@@ -1,4 +1,4 @@
-//! Pick lists using Moonveil's concrete theme and resolved field tokens.
+//! Pick lists using Moonveil's theme.
 
 use std::borrow::Borrow;
 
@@ -89,7 +89,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the resolved style for a built-in pick list variant and status.
+/// Returns the style for a built-in pick list variant and status.
 pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
     let disabled = status == Status::Disabled;
     let background = match status {

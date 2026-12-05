@@ -167,9 +167,9 @@ impl Size {
 
 /// A built-in variant or downstream custom style function.
 pub enum Class<'a> {
-    /// A built-in, allocation-free Moonveil variant.
+    /// A built-in style.
     Variant(Variant),
-    /// A downstream custom style function.
+    /// A custom style function.
     Custom(StyleFn<'a>),
 }
 
@@ -191,7 +191,7 @@ impl<'a> From<StyleFn<'a>> for Class<'a> {
     }
 }
 
-/// Returns the resolved style for a built-in badge variant and shape.
+/// Returns the style for a built-in badge variant and shape.
 pub fn appearance(theme: &Theme, variant: Variant, shape: Shape) -> Style {
     let colors = theme.colors();
     // Only unfilled variants draw a border so fills and outlines stay distinct.

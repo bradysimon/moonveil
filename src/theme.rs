@@ -1,4 +1,4 @@
-//! Authored theme definitions and resolved runtime themes.
+//! Authored theme definitions and runtime themes.
 
 use std::{
     fmt::Display,
@@ -35,7 +35,7 @@ pub enum Polarity {
     Light,
 }
 
-/// Seed colors from which resolved tokens are derived.
+/// Seed colors from which tokens are derived.
 #[derive(Debug, Clone, Copy, PartialEq, Animate)]
 pub struct Seed {
     pub background: Color,
@@ -54,7 +54,7 @@ pub struct Seed {
 /// Catppuccin's or Nord's, so tags, chart series, and other categorical UI use
 /// the palette's real colors. Leave slots out rather than inventing colors;
 /// missing slots are generated to match the authored colors' lightness and
-/// chroma. See [`Categorical`] for how the resolved slots are used.
+/// chroma. See [`Categorical`] for how the slots are used.
 ///
 /// ```
 /// # use moonveil::{color, Definition, Polarity};
@@ -128,9 +128,9 @@ pub struct Definition {
     pub metadata: Metadata,
     /// The polarity of the theme, either dark or light.
     pub polarity: Polarity,
-    /// The contrast profile used to derive resolved tokens.
+    /// The contrast profile used to derive tokens.
     pub contrast: Contrast,
-    /// The seed colors that derive resolved tokens.
+    /// The seed colors that derive tokens.
     pub seed: Seed,
     /// Authored categorical colors; remaining slots are generated.
     pub categorical: CategoricalSeeds,
@@ -253,9 +253,9 @@ impl Definition {
     }
 }
 
-/// A validated theme with fully resolved color tokens.
+/// A validated theme with color tokens.
 ///
-/// Theme animation interpolates resolved color tokens directly. Intermediate
+/// Theme animation interpolates color tokens directly. Intermediate
 /// frames are temporary visual blends and are not revalidated against either
 /// endpoint's contrast profile.
 #[derive(Debug, Clone, PartialEq)]
@@ -277,9 +277,9 @@ struct Data {
     id: String,
     /// The authored definition used to create this theme.
     definition: Definition,
-    /// The resolved color tokens derived from the definition.
+    /// The color tokens derived from the definition.
     colors: Colors,
-    /// The resolved non-layout appearance values.
+    /// The non-layout appearance values.
     appearance: Appearance,
 }
 
@@ -352,17 +352,17 @@ impl Theme {
         &self.data.definition
     }
 
-    /// Returns the theme's resolved color tokens.
+    /// Returns the theme's color tokens.
     pub fn colors(&self) -> &Colors {
         &self.data.colors
     }
 
-    /// Returns the theme's resolved non-layout appearance values.
+    /// Returns the theme's non-layout appearance values.
     pub fn appearance(&self) -> &Appearance {
         &self.data.appearance
     }
 
-    /// Returns the resolved color for an opaque neutral surface.
+    /// Returns the color for an opaque neutral surface.
     pub fn surface(&self, surface: Surface) -> Color {
         self.colors().surfaces.get(surface)
     }
@@ -375,7 +375,7 @@ impl Theme {
         composite(self.colors().interaction.get(state), self.surface(surface))
     }
 
-    /// Returns an identifier unique to this resolved theme and its clones.
+    /// Returns an identifier unique to this theme and its clones.
     ///
     /// Unlike the theme name, it changes whenever the theme is rebuilt or
     /// animated, which makes it suitable for invalidating cached styles.

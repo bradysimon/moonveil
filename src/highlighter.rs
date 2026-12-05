@@ -1,4 +1,4 @@
-//! Syntax highlighting colored by Moonveil's resolved theme tokens.
+//! Syntax highlighting colored by Moonveil's theme.
 //!
 //! [`highlight`] maps each [`Code`] region onto the theme's syntax and content
 //! tokens, which are validated for text contrast against every opaque neutral

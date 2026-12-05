@@ -108,7 +108,7 @@ pub enum Variant {
     Rounded,
 }
 
-/// Returns the resolved button style for a tab and interaction status.
+/// Returns the button style for a tab and interaction status.
 pub fn appearance(theme: &Theme, status: Status, variant: Variant, is_selected: bool) -> Style {
     let text_color = text_color(theme, status, is_selected);
     let background = match variant {

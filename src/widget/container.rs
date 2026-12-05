@@ -1,4 +1,4 @@
-//! Containers using Moonveil's concrete theme and resolved surface tokens.
+//! Containers using Moonveil's theme.
 
 use crate::{
     Color, Theme,
@@ -127,11 +127,11 @@ impl Variant {
 
 /// A built-in variant or downstream custom style function.
 pub enum Class<'a> {
-    /// A built-in, allocation-free Moonveil variant.
+    /// A built-in style.
     Variant(Variant),
     /// A built-in variant drawn as a free-standing object. See [`Variant::floating`].
     Floating(Variant),
-    /// A downstream custom style function.
+    /// A custom style function.
     Custom(StyleFn<'a>),
 }
 
@@ -169,7 +169,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the resolved style for a built-in container variant.
+/// Returns the style for a built-in container variant.
 pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     match variant {
         Variant::Transparent => Style::default(),
@@ -208,7 +208,7 @@ pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     }
 }
 
-/// Returns the resolved style for a built-in container variant drawn as a free-standing
+/// Returns the style for a built-in container variant drawn as a free-standing
 /// object. See [`Variant::floating`].
 pub fn floating_appearance(theme: &Theme, variant: Variant) -> Style {
     let borders = theme.colors().borders;

@@ -30,9 +30,9 @@ pub enum Variant {
 
 /// A built-in variant or downstream custom style function.
 pub enum Class<'a> {
-    /// A built-in, allocation-free Moonveil variant.
+    /// A built-in style.
     Variant(Variant),
-    /// A downstream custom style function.
+    /// A custom style function.
     Custom(StyleFn<'a>),
 }
 
@@ -69,7 +69,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the resolved style for a built-in float variant.
+/// Returns the style for a built-in float variant.
 pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     let shadows = theme.appearance().shadow;
     let shadow = match variant {

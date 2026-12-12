@@ -46,7 +46,7 @@ pub mod text;
 pub mod text_editor;
 pub mod text_input;
 pub mod themer;
-pub mod toggler;
+pub mod toggle;
 pub mod tooltip;
 pub mod transition;
 
@@ -100,6 +100,6 @@ pub use text::{Text, rich_text, span, text, value};
 pub use text_editor::{TextEditor, text_editor};
 pub use text_input::{TextInput, text_input};
 pub use themer::{Themer, themer};
-pub use toggler::{Toggler, toggler};
+pub use toggle::{Toggle, toggle};
 pub use tooltip::{Tooltip, tooltip};
 pub use transition::{Transition, transition};

@@ -6,7 +6,7 @@ use iced::Length::Fill;
 use moonveil::Widget;
 use moonveil::widget::text::TextExt as _;
 use moonveil::widget::{
-    Space, button, container, context_menu, dropdown, popover, rule, snackbar, svg, text, toggler,
+    Space, button, container, context_menu, dropdown, popover, rule, snackbar, svg, text, toggle,
     tooltip,
 };
 use moonveil::widget::{column, row};
@@ -305,11 +305,11 @@ fn popover_panel(gallery: &Gallery) -> impl Widget<Message> + '_ {
             .size(text::Size::Label)
             .class(text::Variant::Muted),
         rule::horizontal(1).class(rule::Variant::Subtle),
-        toggler(gallery.auto_retry)
+        toggle(gallery.auto_retry)
             .label("Retry failed checks")
             .on_toggle(Message::AutoRetry)
             .text_size(text::Size::Label),
-        toggler(gallery.incident_alerts)
+        toggle(gallery.incident_alerts)
             .label("Alert on failed deploys")
             .on_toggle(Message::IncidentAlerts)
             .text_size(text::Size::Label),

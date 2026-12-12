@@ -7,7 +7,7 @@ use iced::{Alignment, Length};
 use moonveil::Widget;
 use moonveil::widget::text::TextExt as _;
 use moonveil::widget::{
-    Column, Space, checkbox, container, radio, rule, slider, svg, tab_bar, text, toggler,
+    Column, Space, checkbox, container, radio, rule, slider, svg, tab_bar, text, toggle,
 };
 use moonveil::widget::{column, row};
 use moonveil::{spacing, token::Intent};
@@ -25,7 +25,7 @@ pub(super) fn selection(gallery: &Gallery) -> impl Widget<Message> + '_ {
         band([
             checkbox_matrix().boxed(),
             radio_matrix().boxed(),
-            toggler_matrix().boxed(),
+            toggle_matrix().boxed(),
         ])
         .boxed(),
         slider_specimens(gallery).boxed(),
@@ -124,15 +124,15 @@ fn live_selection(gallery: &Gallery) -> impl Widget<Message> + '_ {
             .width(Fill),
             column![
                 text("Automation").class(text::Variant::Primary),
-                toggler(gallery.auto_retry)
+                toggle(gallery.auto_retry)
                     .label("Retry failed checks")
                     .on_toggle(Message::AutoRetry)
-                    .class(toggler::Variant::Standard)
+                    .class(toggle::Variant::Standard)
                     .text_size(text::Size::Label),
-                toggler(gallery.incident_alerts)
+                toggle(gallery.incident_alerts)
                     .label("Alert on failed deploys")
                     .on_toggle(Message::IncidentAlerts)
-                    .class(toggler::Variant::Semantic(Intent::Danger))
+                    .class(toggle::Variant::Semantic(Intent::Danger))
                     .text_size(text::Size::Label),
             ]
             .spacing(spacing::SM)
@@ -284,45 +284,45 @@ fn forced_radio(is_selected: bool, status: radio::Status) -> impl Widget<Message
         .size(16)
 }
 
-fn toggler_matrix() -> impl Widget<Message> + 'static {
+fn toggle_matrix() -> impl Widget<Message> + 'static {
     state_matrix(
-        "Toggler",
+        "Toggle",
         column![
             state_header("STATE", "OFF", "ON"),
-            toggler_state_row("Active", toggler::Status::Active { is_toggled: false }),
-            toggler_state_row("Hovered", toggler::Status::Hovered { is_toggled: false }),
-            toggler_state_row("Disabled", toggler::Status::Disabled { is_toggled: false }),
+            toggle_state_row("Active", toggle::Status::Active { is_toggled: false }),
+            toggle_state_row("Hovered", toggle::Status::Hovered { is_toggled: false }),
+            toggle_state_row("Pressed", toggle::Status::Pressed { is_toggled: false }),
+            toggle_state_row("Disabled", toggle::Status::Disabled { is_toggled: false }),
             rule::horizontal(1).class(rule::Variant::Subtle),
             text("SIZES")
                 .size(text::Size::Label.sm())
                 .class(text::Variant::Muted),
-            toggler_size_row("Compact", toggler::size::COMPACT),
-            toggler_size_row("Default", toggler::size::DEFAULT),
+            toggle_size_row("Compact", toggle::size::COMPACT),
+            toggle_size_row("Default", toggle::size::DEFAULT),
+            toggle_size_row("Large", toggle::size::LARGE),
         ]
         .spacing(spacing::SM),
     )
 }
 
-fn toggler_size_row(label: &'static str, size: f32) -> impl Widget<Message> + 'static {
+fn toggle_size_row(label: &'static str, size: f32) -> impl Widget<Message> + 'static {
     row![
         text(label)
             .size(text::Size::Label)
             .class(text::Variant::Muted)
             .width(58),
-        toggler(true).on_toggle(|_| Message::Action).size(size),
+        toggle(true).on_toggle(|_| Message::Action).size(size),
     ]
     .spacing(spacing::SM)
     .align_y(Alignment::Center)
 }
 
-fn toggler_state_row(
-    label: &'static str,
-    status: toggler::Status,
-) -> impl Widget<Message> + 'static {
+fn toggle_state_row(label: &'static str, status: toggle::Status) -> impl Widget<Message> + 'static {
     let toggled_status = match status {
-        toggler::Status::Active { .. } => toggler::Status::Active { is_toggled: true },
-        toggler::Status::Hovered { .. } => toggler::Status::Hovered { is_toggled: true },
-        toggler::Status::Disabled { .. } => toggler::Status::Disabled { is_toggled: true },
+        toggle::Status::Active { .. } => toggle::Status::Active { is_toggled: true },
+        toggle::Status::Hovered { .. } => toggle::Status::Hovered { is_toggled: true },
+        toggle::Status::Pressed { .. } => toggle::Status::Pressed { is_toggled: true },
+        toggle::Status::Disabled { .. } => toggle::Status::Disabled { is_toggled: true },
     };
 
     row![
@@ -330,16 +330,16 @@ fn toggler_state_row(
             .size(text::Size::Label)
             .class(text::Variant::Muted)
             .width(58),
-        state_cell(forced_toggler(false, status)),
-        state_cell(forced_toggler(true, toggled_status)),
+        state_cell(forced_toggle(false, status)),
+        state_cell(forced_toggle(true, toggled_status)),
     ]
     .spacing(spacing::SM)
     .align_y(Alignment::Center)
 }
 
-fn forced_toggler(is_toggled: bool, status: toggler::Status) -> impl Widget<Message> + 'static {
-    toggler(is_toggled)
-        .style(move |theme, _| toggler::appearance(theme, status, toggler::Variant::Standard))
+fn forced_toggle(is_toggled: bool, status: toggle::Status) -> impl Widget<Message> + 'static {
+    toggle(is_toggled)
+        .style(move |theme, _| toggle::appearance(theme, status, toggle::Variant::Standard))
 }
 
 fn state_header(

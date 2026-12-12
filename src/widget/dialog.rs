@@ -1052,26 +1052,21 @@ where
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
+        let is_showing = self.is_showing(tree.state.downcast_ref::<WidgetState>());
         let mut children = layout.iter_mut(&mut tree.children);
+        let base = children.next();
+        let _backdrop = children.next();
+        let panel = children.next();
 
-        if let Some((base_layout, base_tree)) = children.next() {
+        if is_showing {
+            // Don't forward operations to the base while the dialog is showing (focus trapping)
+            if let Some((panel_layout, panel_tree)) = panel {
+                self.panel
+                    .operate(panel_tree, panel_layout, viewport, renderer, operation);
+            }
+        } else if let Some((base_layout, base_tree)) = base {
             self.base
                 .operate(base_tree, base_layout, viewport, renderer, operation);
-        }
-
-        if let Some((backdrop_layout, backdrop_tree)) = children.next() {
-            self.backdrop_target.operate(
-                backdrop_tree,
-                backdrop_layout,
-                viewport,
-                renderer,
-                operation,
-            );
-        }
-
-        if let Some((panel_layout, panel_tree)) = children.next() {
-            self.panel
-                .operate(panel_tree, panel_layout, viewport, renderer, operation);
         }
     }
 

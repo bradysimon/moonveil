@@ -13,8 +13,8 @@ use crate::{
     widget::{button, container},
 };
 use iced_core::{
-    Background, Border, Color, Event, Layout, Length, Padding, Pixels, Rectangle, Shell, Size,
-    Vector, Widget,
+    Background, Border, Color, Event, Layout, Length, Padding, Pixels, Point, Rectangle, Shell,
+    Size, Vector, Widget,
     keyboard::{self, key},
     layout::{self, Limits},
     mouse, overlay, renderer, touch,
@@ -161,6 +161,7 @@ where
     width: Length,
     max_width: f32,
     disabled: bool,
+    modal: bool,
     is_open: Option<bool>,
     on_open: Option<Message>,
     on_close: Option<Message>,
@@ -189,6 +190,7 @@ where
             width: Length::Shrink,
             max_width: DEFAULT_MAX_WIDTH.0,
             disabled: false,
+            modal: false,
             is_open: None,
             on_open: None,
             on_close: None,
@@ -268,6 +270,22 @@ where
         self
     }
 
+    /// Sets whether the popover blocks pointer and scroll interaction outside its panel
+    /// while open.
+    ///
+    /// Defaults to `false`: pressing outside closes the popover and passes the press
+    /// through to the element underneath, while scrolling outside continues to scroll the
+    /// page and closes the popover if its anchor leaves the viewport.
+    ///
+    /// When `true`, outside presses only dismiss the popover without reaching elements
+    /// underneath, and outside hover and scroll events are blocked. This does not trap
+    /// keyboard focus; use [`crate::widget::dialog`] for focus-trapping modal flows.
+    #[must_use]
+    pub fn modal(mut self, modal: bool) -> Self {
+        self.modal = modal;
+        self
+    }
+
     /// Controls the open state from the application.
     ///
     /// The popover no longer opens or closes itself; handle [`Popover::on_open`] and
@@ -327,6 +345,7 @@ where
 #[derive(Debug, Clone, Copy, Default)]
 struct State {
     is_open: bool,
+    dismissed_out_of_view: bool,
     needs_relayout: bool,
     panel: Size,
 }
@@ -368,6 +387,9 @@ where
         if self.disabled {
             state.is_open = false;
         }
+        if !state.is_open {
+            state.dismissed_out_of_view = false;
+        }
         state.needs_relayout = true;
 
         let size = self.base.size();
@@ -408,11 +430,29 @@ where
             viewport,
         );
 
+        let state = state.downcast_mut::<State>();
+        if state.is_open {
+            if layout.bounds().intersection(viewport).is_none() {
+                if !state.dismissed_out_of_view {
+                    state.dismissed_out_of_view = true;
+                    if self.is_open.is_none() {
+                        state.is_open = false;
+                    }
+                    if let Some(message) = &self.on_close {
+                        shell.publish(message.clone());
+                    }
+                    shell.invalidate_overlay();
+                    shell.request_redraw();
+                }
+            } else {
+                state.dismissed_out_of_view = false;
+            }
+        }
+
         if let Trigger::Anchor = self.trigger {
             return;
         }
 
-        let state = state.downcast_mut::<State>();
         let status = self.trigger_status(state.is_open, cursor, layout.bounds());
         if let Event::Window(window::Event::RedrawRequested(_)) = event {
             self.status = Some(status);
@@ -437,6 +477,7 @@ where
         if pressed {
             if self.is_open.is_none() {
                 state.is_open = true;
+                state.dismissed_out_of_view = false;
                 state.needs_relayout = true;
             }
             if let Some(message) = &self.on_open {
@@ -561,7 +602,7 @@ where
         );
 
         let state = state.downcast_mut::<State>();
-        if !state.is_open {
+        if !state.is_open || layout.bounds().intersection(viewport).is_none() {
             return overlays;
         }
 
@@ -583,8 +624,9 @@ where
             state.needs_relayout = false;
         }
 
+        let base_bounds = layout.bounds() + translation;
         let panel = place(
-            layout.bounds() + translation,
+            base_bounds,
             state.panel,
             Rectangle::with_size(window),
             self.position,
@@ -592,9 +634,9 @@ where
         );
         let content_layout =
             Layout::new(content_tree.size).move_to(panel.position() + content_tree.translation);
-        let anchor = match self.trigger {
-            Trigger::Button(_) => None,
-            Trigger::Anchor => Some(layout.bounds() + translation),
+        let base = match self.trigger {
+            Trigger::Button(_) => Base::Button(base_bounds),
+            Trigger::Anchor => Base::Anchor(base_bounds),
         };
 
         overlays.push(overlay::Element::new(Box::new(PopoverOverlay {
@@ -603,7 +645,8 @@ where
             tree: content_tree,
             panel,
             content_layout,
-            anchor,
+            base,
+            modal: self.modal,
             is_controlled: self.is_open.is_some(),
             on_close: self.on_close.as_ref(),
             class: &self.class,
@@ -656,6 +699,15 @@ where
     pub fn gap(self, gap: impl Into<Pixels>) -> Self {
         Self {
             inner: self.inner.gap(gap),
+        }
+    }
+
+    /// Sets whether the popover blocks pointer and scroll interaction outside its panel
+    /// while open. Defaults to `false`.
+    #[must_use]
+    pub fn modal(self, modal: bool) -> Self {
+        Self {
+            inner: self.inner.modal(modal),
         }
     }
 
@@ -724,14 +776,22 @@ where
     super::delegate::widget!(inner);
 }
 
+#[derive(Debug, Clone, Copy)]
+enum Base {
+    /// Bounds of a built-in trigger button, whose primary press toggles the popover closed.
+    Button(Rectangle),
+    /// Bounds of an application-owned anchor, whose presses pass through.
+    Anchor(Rectangle),
+}
+
 struct PopoverOverlay<'a, 'b, Message, Renderer> {
     state: &'b mut State,
     content: &'b mut Element<'a, Message, Renderer>,
     tree: &'b mut Tree,
     panel: Rectangle,
     content_layout: Layout,
-    /// Bounds of an application-owned anchor, whose presses pass through.
-    anchor: Option<Rectangle>,
+    base: Base,
+    modal: bool,
     is_controlled: bool,
     on_close: Option<&'b Message>,
     class: &'b <Theme as Catalog>::Class<'a>,
@@ -739,16 +799,35 @@ struct PopoverOverlay<'a, 'b, Message, Renderer> {
 }
 
 impl<Message: Clone, Renderer> PopoverOverlay<'_, '_, Message, Renderer> {
-    fn close(&mut self, shell: &mut Shell<'_, Message>) {
+    fn close(&mut self, shell: &mut Shell<'_, Message>, capture: bool) {
         if !self.is_controlled {
             self.state.is_open = false;
         }
         if let Some(message) = self.on_close {
             shell.publish(message.clone());
         }
-        shell.capture_event();
+        if capture {
+            shell.capture_event();
+        }
         shell.invalidate_overlay();
         shell.request_redraw();
+    }
+
+    fn handle_press(&mut self, position: Point, is_primary: bool, shell: &mut Shell<'_, Message>) {
+        if self.panel.contains(position) {
+            shell.capture_event();
+            return;
+        }
+
+        match self.base {
+            Base::Anchor(bounds) if bounds.contains(position) => {}
+            Base::Button(bounds) if bounds.contains(position) => {
+                self.close(shell, self.modal || is_primary);
+            }
+            Base::Anchor(_) | Base::Button(_) => {
+                self.close(shell, self.modal);
+            }
+        }
     }
 }
 
@@ -779,31 +858,37 @@ where
             return;
         }
 
-        let press = match event {
-            Event::Mouse(mouse::Event::ButtonPressed(_)) => cursor.position(),
-            Event::Touch(touch::Event::FingerPressed { position, .. }) => Some(*position),
+        match event {
+            Event::Mouse(mouse::Event::CursorMoved { .. })
+            | Event::Mouse(mouse::Event::WheelScrolled { .. }) => {
+                if self.modal || cursor.is_over(self.panel) {
+                    shell.capture_event();
+                }
+            }
             Event::Keyboard(keyboard::Event::KeyPressed { key, .. })
                 if matches!(key.as_ref(), keyboard::Key::Named(key::Named::Escape)) =>
             {
-                self.close(shell);
-                return;
+                self.close(shell, true);
             }
-            _ => None,
-        };
-
-        // Outside presses only dismiss, matching dropdown and context menus.
-        if let Some(position) = press {
-            if self.panel.contains(position) {
-                shell.capture_event();
-            } else if !self.anchor.is_some_and(|anchor| anchor.contains(position)) {
-                self.close(shell);
+            Event::Mouse(mouse::Event::ButtonPressed(button)) => {
+                if let Some(position) = cursor.position() {
+                    self.handle_press(position, *button == mouse::Button::Left, shell);
+                }
             }
+            Event::Touch(touch::Event::FingerPressed { position, .. }) => {
+                self.handle_press(*position, true, shell);
+            }
+            _ => {}
         }
     }
 
     fn mouse_interaction(&self, cursor: mouse::Cursor, renderer: &Renderer) -> mouse::Interaction {
         if !cursor.is_over(self.panel) {
-            return mouse::Interaction::None;
+            return if self.modal {
+                mouse::Interaction::Idle
+            } else {
+                mouse::Interaction::None
+            };
         }
 
         self.content
@@ -1021,6 +1106,8 @@ pub fn appearance(theme: &Theme, variant: Variant) -> Style {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use iced_core::{Point, shell};
+    use iced_widget::space;
 
     const VIEWPORT: Rectangle = Rectangle {
         x: 0.0,
@@ -1040,6 +1127,66 @@ mod tests {
         let bounds = place(anchor, SIZE, VIEWPORT, position, 4.0);
         assert_eq!(bounds.size(), SIZE);
         (bounds.x, bounds.y)
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum Msg {
+        Opened,
+        Closed,
+    }
+
+    fn make_popover(modal: bool) -> (Popover<'static, Msg, ()>, Tree) {
+        let mut widget = popover(
+            space().width(100.0).height(40.0),
+            space().width(200.0).height(120.0),
+        )
+        .trigger_padding(Padding::ZERO)
+        .padding(Padding::ZERO)
+        .gap(4.0)
+        .modal(modal)
+        .on_open(Msg::Opened)
+        .on_close(Msg::Closed);
+        let mut tree = Tree::new(&widget);
+        widget.diff(&mut tree);
+        widget.layout(&mut tree, &(), &Limits::new(Size::ZERO, VIEWPORT.size()));
+        (widget, tree)
+    }
+
+    fn open_popover(widget: &mut Popover<'static, Msg, ()>, tree: &mut Tree) {
+        let mut bus = shell::Bus::default();
+        let mut shell = Shell::new(&window::Headless, shell::Waker::noop(), &mut bus);
+        let layout = Layout::new(tree.size).move_to(ANCHOR.position());
+        widget.update(
+            tree,
+            &Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
+            layout,
+            mouse::Cursor::Available(Point::new(ANCHOR.x + 10.0, ANCHOR.y + 10.0)),
+            &(),
+            &mut shell,
+            &VIEWPORT,
+        );
+        assert!(tree.state.downcast_ref::<State>().is_open);
+    }
+
+    fn send_overlay_event(
+        widget: &mut Popover<'static, Msg, ()>,
+        tree: &mut Tree,
+        event: Event,
+        cursor: mouse::Cursor,
+    ) -> (Vec<Msg>, bool) {
+        let mut bus = shell::Bus::default();
+        let layout = Layout::new(tree.size).move_to(ANCHOR.position());
+        let captured = {
+            let mut overlays =
+                widget.overlay(tree, layout, &(), &VIEWPORT, Vector::ZERO, VIEWPORT.size());
+            assert_eq!(overlays.len(), 1);
+            let mut shell = Shell::new(&window::Headless, shell::Waker::noop(), &mut bus);
+            overlays[0]
+                .as_overlay_mut()
+                .update(&event, cursor, &(), &mut shell);
+            shell.is_event_captured()
+        };
+        (bus.drain().map(|(msg, _)| msg).collect(), captured)
     }
 
     #[test]
@@ -1090,5 +1237,202 @@ mod tests {
             origin(near_left, Position::BottomEnd),
             (EDGE_PADDING, 324.0)
         );
+    }
+
+    #[test]
+    fn non_modal_passes_outside_press_and_scroll_through() {
+        let (mut widget, mut tree) = make_popover(false);
+        open_popover(&mut widget, &mut tree);
+
+        // Outside scroll passes through.
+        let outside = mouse::Cursor::Available(Point::new(10.0, 10.0));
+        let (msgs, captured) = send_overlay_event(
+            &mut widget,
+            &mut tree,
+            Event::Mouse(mouse::Event::WheelScrolled {
+                delta: mouse::ScrollDelta::Lines { x: 0.0, y: -1.0 },
+            }),
+            outside,
+        );
+        assert!(msgs.is_empty());
+        assert!(!captured);
+        assert!(tree.state.downcast_ref::<State>().is_open);
+
+        // Inside scroll is captured to prevent scroll bleed.
+        let inside_panel = mouse::Cursor::Available(Point::new(ANCHOR.x + 20.0, ANCHOR.y + 60.0));
+        let (msgs, captured) = send_overlay_event(
+            &mut widget,
+            &mut tree,
+            Event::Mouse(mouse::Event::WheelScrolled {
+                delta: mouse::ScrollDelta::Lines { x: 0.0, y: -1.0 },
+            }),
+            inside_panel,
+        );
+        assert!(msgs.is_empty());
+        assert!(captured);
+
+        // Outside hover passes through.
+        let (_, captured) = send_overlay_event(
+            &mut widget,
+            &mut tree,
+            Event::Mouse(mouse::Event::CursorMoved {
+                position: Point::new(10.0, 10.0),
+            }),
+            outside,
+        );
+        assert!(!captured);
+
+        // Outside mouse_interaction is None.
+        let layout = Layout::new(tree.size).move_to(ANCHOR.position());
+        {
+            let overlays = widget.overlay(
+                &mut tree,
+                layout,
+                &(),
+                &VIEWPORT,
+                Vector::ZERO,
+                VIEWPORT.size(),
+            );
+            assert_eq!(
+                overlays[0].as_overlay().mouse_interaction(outside, &()),
+                mouse::Interaction::None
+            );
+        }
+
+        // Outside press closes without capturing so underlying widgets receive the press.
+        let (msgs, captured) = send_overlay_event(
+            &mut widget,
+            &mut tree,
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
+            outside,
+        );
+        assert_eq!(msgs, vec![Msg::Closed]);
+        assert!(!captured);
+        assert!(!tree.state.downcast_ref::<State>().is_open);
+    }
+
+    #[test]
+    fn non_modal_trigger_press_closes_and_captures() {
+        let (mut widget, mut tree) = make_popover(false);
+        open_popover(&mut widget, &mut tree);
+
+        let on_trigger = mouse::Cursor::Available(Point::new(ANCHOR.x + 10.0, ANCHOR.y + 10.0));
+        let (msgs, captured) = send_overlay_event(
+            &mut widget,
+            &mut tree,
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
+            on_trigger,
+        );
+        assert_eq!(msgs, vec![Msg::Closed]);
+        assert!(captured);
+        assert!(!tree.state.downcast_ref::<State>().is_open);
+    }
+
+    #[test]
+    fn modal_blocks_outside_press_scroll_and_hover() {
+        let (mut widget, mut tree) = make_popover(true);
+        open_popover(&mut widget, &mut tree);
+
+        let outside = mouse::Cursor::Available(Point::new(10.0, 10.0));
+
+        // Outside scroll is captured.
+        let (msgs, captured) = send_overlay_event(
+            &mut widget,
+            &mut tree,
+            Event::Mouse(mouse::Event::WheelScrolled {
+                delta: mouse::ScrollDelta::Lines { x: 0.0, y: -1.0 },
+            }),
+            outside,
+        );
+        assert!(msgs.is_empty());
+        assert!(captured);
+        assert!(tree.state.downcast_ref::<State>().is_open);
+
+        // Outside hover is captured.
+        let (_, captured) = send_overlay_event(
+            &mut widget,
+            &mut tree,
+            Event::Mouse(mouse::Event::CursorMoved {
+                position: Point::new(10.0, 10.0),
+            }),
+            outside,
+        );
+        assert!(captured);
+
+        // Outside mouse_interaction is Idle (blocks underlying cursors).
+        let layout = Layout::new(tree.size).move_to(ANCHOR.position());
+        {
+            let overlays = widget.overlay(
+                &mut tree,
+                layout,
+                &(),
+                &VIEWPORT,
+                Vector::ZERO,
+                VIEWPORT.size(),
+            );
+            assert_eq!(
+                overlays[0].as_overlay().mouse_interaction(outside, &()),
+                mouse::Interaction::Idle
+            );
+        }
+
+        // Outside press closes AND captures.
+        let (msgs, captured) = send_overlay_event(
+            &mut widget,
+            &mut tree,
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
+            outside,
+        );
+        assert_eq!(msgs, vec![Msg::Closed]);
+        assert!(captured);
+        assert!(!tree.state.downcast_ref::<State>().is_open);
+    }
+
+    #[test]
+    fn closes_when_anchor_scrolls_out_of_viewport() {
+        let (mut widget, mut tree) = make_popover(false);
+        open_popover(&mut widget, &mut tree);
+
+        let layout = Layout::new(tree.size).move_to(ANCHOR.position());
+        let scrolled_viewport = Rectangle {
+            x: 0.0,
+            y: 400.0,
+            width: 800.0,
+            height: 600.0,
+        };
+
+        // Overlay is immediately suppressed when anchor is out of viewport.
+        assert!(
+            widget
+                .overlay(
+                    &mut tree,
+                    layout,
+                    &(),
+                    &scrolled_viewport,
+                    Vector::ZERO,
+                    VIEWPORT.size(),
+                )
+                .is_empty()
+        );
+
+        // Update closes the popover and publishes on_close.
+        let mut bus = shell::Bus::default();
+        {
+            let mut shell = Shell::new(&window::Headless, shell::Waker::noop(), &mut bus);
+            widget.update(
+                &mut tree,
+                &Event::Mouse(mouse::Event::CursorMoved {
+                    position: Point::new(10.0, 10.0),
+                }),
+                layout,
+                mouse::Cursor::Available(Point::new(10.0, 10.0)),
+                &(),
+                &mut shell,
+                &scrolled_viewport,
+            );
+        }
+        let msgs: Vec<Msg> = bus.drain().map(|(msg, _)| msg).collect();
+        assert_eq!(msgs, vec![Msg::Closed]);
+        assert!(!tree.state.downcast_ref::<State>().is_open);
     }
 }

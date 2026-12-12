@@ -337,6 +337,21 @@ fn popover_panel(gallery: &Gallery) -> impl Widget<Message> + '_ {
                 popover_button("Left", popover::Position::Left),
                 popover_button("Right start", popover::Position::RightStart),
                 popover(
+                    text("Modal"),
+                    column![
+                        text("Modal popover").class(text::Variant::Primary),
+                        text("Blocks outside clicks, hover, and scrolling until dismissed.")
+                            .size(text::Size::Label)
+                            .class(text::Variant::Muted),
+                    ]
+                    .spacing(spacing::XS),
+                )
+                .modal(true)
+                .trigger_class(button::Variant::Outline)
+                .trigger_padding([7, 10])
+                .position(popover::Position::Bottom)
+                .max_width(240),
+                popover(
                     text("Subtle"),
                     text("A quieter edge for dense surfaces.").size(text::Size::Label),
                 )
@@ -367,7 +382,8 @@ fn popover_panel(gallery: &Gallery) -> impl Widget<Message> + '_ {
                 .max_width(240),
             ]
             .spacing(spacing::SM)
-            .align_y(Alignment::Center),
+            .align_y(Alignment::Center)
+            .wrap(),
         ]
         .spacing(spacing::SM),
     )

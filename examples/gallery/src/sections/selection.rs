@@ -422,6 +422,7 @@ fn slider_specimens(gallery: &Gallery) -> impl Widget<Message> + '_ {
                 slider_state_row("Active", slider::Status::Active),
                 slider_state_row("Hovered", slider::Status::Hovered),
                 slider_state_row("Dragged", slider::Status::Dragged),
+                slider_state_row("Disabled", slider::Status::Disabled),
             ]
             .spacing(spacing::SM),
         )

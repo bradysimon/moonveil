@@ -132,6 +132,7 @@ upon existing widgets:
 
 **Actual widget implementations:**
 
+- `Accordion`
 - `ContextMenu`
 - `Dialog`
 - `Dropdown`

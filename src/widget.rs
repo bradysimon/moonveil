@@ -1,5 +1,6 @@
 //! Iced widgets bound to Moonveil's concrete theme.
 
+pub mod accordion;
 pub mod alert;
 pub mod badge;
 pub mod button;
@@ -57,6 +58,7 @@ pub use crate::{column, row};
 pub use iced_widget::{Image, image};
 pub use iced_widget::{Space, Void, space, void};
 
+pub use accordion::{Accordion, accordion};
 pub use alert::{Alert, alert};
 pub use badge::{Badge, badge};
 pub use button::{Button, button};

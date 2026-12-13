@@ -6,16 +6,17 @@ use iced::Length::Fill;
 use iced::{Alignment, Length};
 use moonveil::Widget;
 use moonveil::spacing;
+use moonveil::token::Intent;
 use moonveil::widget::combo_box::ComboBoxExt as _;
 use moonveil::widget::text::TextExt as _;
+use moonveil::widget::{accordion, badge, combo_box, container, pick_list, scrollable, text};
 use moonveil::widget::{column, row};
-use moonveil::widget::{combo_box, container, pick_list, scrollable, text};
 
 pub(super) fn choice(gallery: &Gallery) -> impl Widget<Message> + '_ {
     page([
         panel(section_heading(
             "CHOICE & NAVIGATION",
-            "Menus and bounded regions",
+            "Menus, accordions, and bounded regions",
             None,
         ))
         .boxed(),
@@ -25,6 +26,7 @@ pub(super) fn choice(gallery: &Gallery) -> impl Widget<Message> + '_ {
         ])
         .boxed(),
         combo_box_specimens(gallery).boxed(),
+        accordion_specimens().boxed(),
         scrollable_specimens().boxed(),
     ])
 }
@@ -138,6 +140,126 @@ fn combo_box_specimens(gallery: &Gallery) -> impl Widget<Message> + '_ {
         ]
         .spacing(9),
     )
+}
+
+fn accordion_specimens() -> impl Widget<Message> + 'static {
+    band([
+        panel(
+            column![
+                text("Grouped (single open)")
+                    .size(text::Size::Label)
+                    .class(text::Variant::Muted),
+                accordion([
+                    accordion::item(
+                        "Build pipeline",
+                        text("Compiles workspace targets, runs unit tests, and caches build artifacts before publishing.")
+                            .size(text::Size::Label)
+                            .class(text::Variant::Secondary),
+                    )
+                    .subtitle("3 stages configured")
+                    .trailing(
+                        badge("Passing")
+                            .class(badge::Variant::Semantic {
+                                intent: Intent::Success,
+                                style: badge::SemanticStyle::Soft,
+                            })
+                            .size(badge::Size::Small),
+                    )
+                    .default_expanded(true),
+                    accordion::item(
+                        "Rollout policy",
+                        text("Gradually shifts 10%, 50%, and 100% of traffic while monitoring error budgets.")
+                            .size(text::Size::Label)
+                            .class(text::Variant::Secondary),
+                    )
+                    .subtitle("Canary deployment"),
+                    accordion::item(
+                        "Legacy webhooks",
+                        text("Deprecated endpoints are frozen for this workspace.")
+                            .size(text::Size::Label)
+                            .class(text::Variant::Secondary),
+                    )
+                    .disabled(true),
+                ])
+                .class(accordion::Variant::Grouped),
+            ]
+            .spacing(spacing::SM),
+        )
+        .boxed(),
+        panel(
+            column![
+                text("Separated (multiple open)")
+                    .size(text::Size::Label)
+                    .class(text::Variant::Muted),
+                accordion([
+                    accordion::item(
+                        "Environment variables",
+                        text("Scoped per environment with encrypted secrets injected at deploy time.")
+                            .size(text::Size::Label)
+                            .class(text::Variant::Secondary),
+                    )
+                    .default_expanded(true),
+                    accordion::item(
+                        "Health checks",
+                        text("HTTP probes run every 15 seconds across all active regions.")
+                            .size(text::Size::Label)
+                            .class(text::Variant::Secondary),
+                    ),
+                ])
+                .multiple(true)
+                .class(accordion::Variant::Separated),
+                row![
+                    column![
+                        text("Flush")
+                            .size(text::Size::Label)
+                            .class(text::Variant::Muted),
+                        accordion([
+                            accordion::item(
+                                "Runtime logs",
+                                text("Streams stdout and stderr from active instances.")
+                                    .size(text::Size::Label)
+                                    .class(text::Variant::Secondary),
+                            ),
+                            accordion::item(
+                                "Audit trail",
+                                text("Records configuration changes and approvals.")
+                                    .size(text::Size::Label)
+                                    .class(text::Variant::Secondary),
+                            ),
+                        ])
+                        .class(accordion::Variant::Flush),
+                    ]
+                    .spacing(spacing::XS)
+                    .width(Fill),
+                    column![
+                        text("Ghost")
+                            .size(text::Size::Label)
+                            .class(text::Variant::Muted),
+                        accordion([
+                            accordion::item(
+                                "Shortcuts",
+                                text("Press Cmd+K to jump between workspace views.")
+                                    .size(text::Size::Label)
+                                    .class(text::Variant::Secondary),
+                            ),
+                            accordion::item(
+                                "Diagnostics",
+                                text("Exports anonymized performance traces.")
+                                    .size(text::Size::Label)
+                                    .class(text::Variant::Secondary),
+                            ),
+                        ])
+                        .class(accordion::Variant::Ghost),
+                    ]
+                    .spacing(spacing::XS)
+                    .width(Fill),
+                ]
+                .spacing(spacing::MD),
+            ]
+            .spacing(spacing::SM),
+        )
+        .boxed(),
+    ])
 }
 
 fn scrollable_specimens() -> impl Widget<Message> + 'static {

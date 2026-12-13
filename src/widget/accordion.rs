@@ -1359,40 +1359,21 @@ where
 
             // Draw header hover/press background with corner radii matching the card position.
             if let Some(header_bg) = interactive_style.header_background {
-                let is_collapsed = progress <= 0.001;
-                let header_radius = if is_ghost {
-                    interactive_style.header_radius
-                } else if is_separated {
-                    let r = active_style.border.radius;
-                    if is_collapsed {
-                        r
-                    } else {
-                        border::Radius {
-                            top_left: r.top_left,
-                            top_right: r.top_right,
-                            bottom_right: 0.0,
-                            bottom_left: 0.0,
-                        }
-                    }
+                let visible_body_height = (item_bounds.height - item_state.header_height).max(0.0);
+                let card_radius = if is_separated {
+                    active_style.border.radius
                 } else {
-                    let r = base_style.border.radius;
-                    let is_first = index == 0;
-                    let is_last = index + 1 == item_count;
-                    border::Radius {
-                        top_left: if is_first { r.top_left } else { 0.0 },
-                        top_right: if is_first { r.top_right } else { 0.0 },
-                        bottom_right: if is_last && is_collapsed {
-                            r.bottom_right
-                        } else {
-                            0.0
-                        },
-                        bottom_left: if is_last && is_collapsed {
-                            r.bottom_left
-                        } else {
-                            0.0
-                        },
-                    }
+                    base_style.border.radius
                 };
+                let header_radius = header_hover_radius(
+                    is_ghost,
+                    is_separated,
+                    index,
+                    item_count,
+                    visible_body_height,
+                    card_radius,
+                    interactive_style.header_radius,
+                );
 
                 renderer.fill_quad(
                     renderer::Quad {
@@ -1698,6 +1679,45 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
 
+/// Adjusts the header border radius based on the visible body height.
+///
+/// Ensures the bottom corners shrink smoothly as the body expands and contracts.
+fn header_hover_radius(
+    is_ghost: bool,
+    is_separated: bool,
+    index: usize,
+    item_count: usize,
+    visible_body_height: f32,
+    card_radius: border::Radius,
+    ghost_radius: border::Radius,
+) -> border::Radius {
+    if is_ghost {
+        return ghost_radius;
+    }
+
+    let round_top = is_separated || index == 0;
+    let round_bottom = is_separated || index + 1 == item_count;
+
+    border::Radius {
+        top_left: if round_top { card_radius.top_left } else { 0.0 },
+        top_right: if round_top {
+            card_radius.top_right
+        } else {
+            0.0
+        },
+        bottom_right: if round_bottom {
+            (card_radius.bottom_right - visible_body_height).max(0.0)
+        } else {
+            0.0
+        },
+        bottom_left: if round_bottom {
+            (card_radius.bottom_left - visible_body_height).max(0.0)
+        } else {
+            0.0
+        },
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1994,5 +2014,65 @@ mod tests {
         let state = tree.state.downcast_ref::<State<()>>();
         assert!(!state.items[0].is_expanded);
         assert_eq!(state.last_hovered, None);
+    }
+
+    #[test]
+    fn header_hover_radius_transitions_smoothly_with_visible_body_height() {
+        let card: border::Radius = 12.0.into();
+        let ghost: border::Radius = 6.0.into();
+
+        // Separated: bottom corners smoothly shrink as visible body grows from 0 to radius.
+        assert_eq!(
+            header_hover_radius(false, true, 0, 2, 0.0, card, ghost),
+            border::Radius::from(12.0)
+        );
+        assert_eq!(
+            header_hover_radius(false, true, 0, 2, 5.0, card, ghost),
+            border::Radius {
+                top_left: 12.0,
+                top_right: 12.0,
+                bottom_right: 7.0,
+                bottom_left: 7.0,
+            }
+        );
+        assert_eq!(
+            header_hover_radius(false, true, 0, 2, 12.0, card, ghost),
+            border::Radius {
+                top_left: 12.0,
+                top_right: 12.0,
+                bottom_right: 0.0,
+                bottom_left: 0.0,
+            }
+        );
+        assert_eq!(
+            header_hover_radius(false, true, 0, 2, 80.0, card, ghost),
+            border::Radius {
+                top_left: 12.0,
+                top_right: 12.0,
+                bottom_right: 0.0,
+                bottom_left: 0.0,
+            }
+        );
+
+        // Grouped: last item smoothly rounds its bottom corners as body collapses.
+        assert_eq!(
+            header_hover_radius(false, false, 1, 2, 4.0, card, ghost),
+            border::Radius {
+                top_left: 0.0,
+                top_right: 0.0,
+                bottom_right: 8.0,
+                bottom_left: 8.0,
+            }
+        );
+        // Grouped: non-last item stays flat on the bottom.
+        assert_eq!(
+            header_hover_radius(false, false, 0, 2, 0.0, card, ghost),
+            border::Radius {
+                top_left: 12.0,
+                top_right: 12.0,
+                bottom_right: 0.0,
+                bottom_left: 0.0,
+            }
+        );
     }
 }

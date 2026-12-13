@@ -1,5 +1,6 @@
 use crate::gallery::Gallery;
 use crate::message::Message;
+use crate::shared::DrawerKind;
 use crate::ui::{COLOR_MODE_ICON, PANEL_PADDING, band, page, panel, section_heading};
 use iced::Alignment;
 use iced::Length::Fill;
@@ -24,6 +25,7 @@ pub(super) fn overlays(gallery: &Gallery) -> impl Widget<Message> + '_ {
         band([feedback_panel().boxed(), action_menu_panel().boxed()]).boxed(),
         tooltip_panel().boxed(),
         popover_panel(gallery).boxed(),
+        drawer_panel().boxed(),
     ])
 }
 
@@ -407,4 +409,47 @@ fn popover_button(
     .trigger_class(button::Variant::Outline)
     .trigger_padding([7, 10])
     .max_width(220)
+}
+
+fn drawer_panel() -> impl Widget<Message> + 'static {
+    panel(
+        column![
+            text("05  DRAWERS & SHEETS")
+                .size(text::Size::Label)
+                .class(text::Variant::Decorative),
+            text("Edge-anchored panels")
+                .size(text::Size::Title)
+                .class(text::Variant::Primary),
+            text("Slide in a side drawer or an iOS-style bottom sheet over a dimmed backdrop.")
+                .size(text::Size::Label)
+                .class(text::Variant::Muted),
+            rule::horizontal(1).class(rule::Variant::Subtle),
+            row![
+                button(text("Right inspector").size(text::Size::Label))
+                    .class(button::Variant::Primary)
+                    .padding([7, 12])
+                    .on_press(Message::OpenDrawer(DrawerKind::Inspector)),
+                button(text("Floating panel").size(text::Size::Label))
+                    .class(button::Variant::Secondary)
+                    .padding([7, 12])
+                    .on_press(Message::OpenDrawer(DrawerKind::FloatingPanel)),
+                button(text("Bottom sheet").size(text::Size::Label))
+                    .class(button::Variant::Secondary)
+                    .padding([7, 12])
+                    .on_press(Message::OpenDrawer(DrawerKind::BottomSheet)),
+                button(text("Left navigation").size(text::Size::Label))
+                    .class(button::Variant::Outline)
+                    .padding([7, 12])
+                    .on_press(Message::OpenDrawer(DrawerKind::Navigation)),
+                button(text("Top bar").size(text::Size::Label))
+                    .class(button::Variant::Outline)
+                    .padding([7, 12])
+                    .on_press(Message::OpenDrawer(DrawerKind::TopBar)),
+            ]
+            .spacing(spacing::SM)
+            .align_y(Alignment::Center)
+            .wrap(),
+        ]
+        .spacing(spacing::SM),
+    )
 }

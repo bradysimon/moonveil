@@ -66,6 +66,15 @@ pub enum Field {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DrawerKind {
+    Inspector,
+    FloatingPanel,
+    Navigation,
+    BottomSheet,
+    TopBar,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Environment {
     Development,
     Staging,

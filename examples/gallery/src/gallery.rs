@@ -1,14 +1,15 @@
 use crate::message::Message;
 use crate::section::Section;
 use crate::sections;
-use crate::shared::{Environment, Field, PreviewTab, Rounding, ThemeChoice};
+use crate::shared::{DrawerKind, Environment, Field, PreviewTab, Rounding, ThemeChoice};
 use crate::ui;
 use iced::Length::Fill;
 use moonveil::widget::text::{self, TextExt as _, text};
 use moonveil::widget::{
-    button, combo_box, container, dialog, markdown, row, rule, snackbar, text_editor,
+    button, column, combo_box, container, dialog, drawer, markdown, row, rule, snackbar,
+    text_editor, toggle,
 };
-use moonveil::{Theme, Widget};
+use moonveil::{Theme, Widget, spacing};
 
 pub(super) struct Gallery {
     pub(super) theme: Theme,
@@ -34,6 +35,8 @@ pub(super) struct Gallery {
     pub(super) markdown: markdown::Content,
     pub(super) snackbars: snackbar::State<Message>,
     pub(super) dialog: dialog::State,
+    pub(super) drawer: drawer::State,
+    pub(super) drawer_kind: DrawerKind,
 }
 
 impl Gallery {
@@ -64,6 +67,8 @@ impl Gallery {
             markdown: markdown::Content::parse(sections::markdown::MARKDOWN_SAMPLE),
             snackbars: snackbar::State::default(),
             dialog: dialog::State::default(),
+            drawer: drawer::State::default(),
+            drawer_kind: DrawerKind::Inspector,
         }
     }
 
@@ -97,6 +102,13 @@ impl Gallery {
             Message::OpenDialog => gallery.dialog.open(),
             Message::Dialog(message) => {
                 _ = gallery.dialog.update(message);
+            }
+            Message::OpenDrawer(kind) => {
+                gallery.drawer_kind = kind;
+                gallery.drawer.open();
+            }
+            Message::Drawer(message) => {
+                _ = gallery.drawer.update(message);
             }
             Message::ConfirmDeployment => {
                 gallery.dialog.close();
@@ -161,11 +173,137 @@ impl Gallery {
         )
     });
 
-        dialog(
+        let (drawer_position, drawer_variant, drawer_config) = drawer_spec(gallery);
+
+        let with_drawer = drawer(
             snackbar(&gallery.snackbars, base).on_update(Message::Snackbar),
-            &gallery.dialog,
-            dialog_config,
+            &gallery.drawer,
+            drawer_config,
         )
-        .on_update(Message::Dialog)
+        .position(drawer_position)
+        .class(drawer_variant)
+        .on_update(Message::Drawer);
+
+        dialog(with_drawer, &gallery.dialog, dialog_config).on_update(Message::Dialog)
     }
+}
+
+fn drawer_spec<'a>(
+    gallery: &'a Gallery,
+) -> (
+    drawer::Position,
+    drawer::Variant,
+    Option<drawer::Config<'a, Message>>,
+) {
+    let (position, variant) = match gallery.drawer_kind {
+        DrawerKind::Inspector => (drawer::Position::Right, drawer::Variant::Standard),
+        DrawerKind::FloatingPanel => (drawer::Position::Right, drawer::Variant::Floating),
+        DrawerKind::Navigation => (drawer::Position::Left, drawer::Variant::Standard),
+        DrawerKind::BottomSheet => (drawer::Position::Bottom, drawer::Variant::Sheet),
+        DrawerKind::TopBar => (drawer::Position::Top, drawer::Variant::Standard),
+    };
+
+    let config = gallery
+        .drawer
+        .is_visible()
+        .then(|| match gallery.drawer_kind {
+            DrawerKind::Inspector | DrawerKind::FloatingPanel => drawer::Config::new(
+                column![
+                    text("Inspect and adjust rollout settings before promoting a build.")
+                        .size(text::Size::Label)
+                        .class(text::Variant::Muted),
+                    rule::horizontal(1).class(rule::Variant::Subtle),
+                    column![
+                        text("TARGET")
+                            .size(text::Size::Label.sm())
+                            .class(text::Variant::Decorative),
+                        text("main  •  us-east-1  •  rolling")
+                            .size(text::Size::Label)
+                            .class(text::Variant::Secondary),
+                    ]
+                    .spacing(spacing::XS),
+                    toggle(gallery.auto_retry)
+                        .label("Retry failed health checks")
+                        .on_toggle(Message::AutoRetry)
+                        .text_size(text::Size::Label),
+                    toggle(gallery.incident_alerts)
+                        .label("Alert on-call on rollback")
+                        .on_toggle(Message::IncidentAlerts)
+                        .text_size(text::Size::Label),
+                ]
+                .spacing(spacing::MD),
+            )
+            .title("Release inspector")
+            .width(360.0)
+            .push_action(
+                button(text("Cancel"))
+                    .class(button::Variant::Ghost)
+                    .on_press(Message::Drawer(drawer::Message::Close)),
+            )
+            .push_action(
+                button(text("Apply"))
+                    .class(button::Variant::Primary)
+                    .on_press(Message::Drawer(drawer::Message::Close)),
+            ),
+            DrawerKind::Navigation => drawer::Config::new(
+                column![
+                    text("Switch release environments or jump to recent audit logs.")
+                        .size(text::Size::Label)
+                        .class(text::Variant::Muted),
+                    rule::horizontal(1).class(rule::Variant::Subtle),
+                    button(text("Production  •  us-east-1").size(text::Size::Label))
+                        .class(button::Variant::Secondary)
+                        .width(Fill)
+                        .on_press(Message::Drawer(drawer::Message::Close)),
+                    button(text("Staging  •  eu-west-1").size(text::Size::Label))
+                        .class(button::Variant::Ghost)
+                        .width(Fill)
+                        .on_press(Message::Drawer(drawer::Message::Close)),
+                    button(text("Development  •  local").size(text::Size::Label))
+                        .class(button::Variant::Ghost)
+                        .width(Fill)
+                        .on_press(Message::Drawer(drawer::Message::Close)),
+                ]
+                .spacing(spacing::SM),
+            )
+            .title("Environments")
+            .width(300.0),
+            DrawerKind::BottomSheet => drawer::Config::new(
+                column![
+                    text("Choose how to share or promote the current release build.")
+                        .size(text::Size::Label)
+                        .class(text::Variant::Muted),
+                    rule::horizontal(1).class(rule::Variant::Subtle),
+                    row![
+                        button(text("Promote to staging").size(text::Size::Label))
+                            .class(button::Variant::Primary)
+                            .padding([9, 14])
+                            .width(Fill)
+                            .on_press(Message::Drawer(drawer::Message::Close)),
+                        button(text("Copy preview link").size(text::Size::Label))
+                            .class(button::Variant::Secondary)
+                            .padding([9, 14])
+                            .width(Fill)
+                            .on_press(Message::Drawer(drawer::Message::Close)),
+                    ]
+                    .spacing(spacing::SM),
+                    toggle(gallery.auto_retry)
+                        .label("Automatically retry transient check failures")
+                        .on_toggle(Message::AutoRetry)
+                        .text_size(text::Size::Label),
+                ]
+                .spacing(spacing::MD),
+            )
+            .title("Release actions")
+            .width(Fill.max(560)),
+            DrawerKind::TopBar => drawer::Config::new(
+                text("Production rollout window is open — all health checks are passing.")
+                    .size(text::Size::Label)
+                    .class(text::Variant::Secondary),
+            )
+            .title("Deployment status")
+            .width(Fill.max(720)),
+        });
+
+    (position, variant, config)
 }

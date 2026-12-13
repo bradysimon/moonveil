@@ -14,6 +14,7 @@ pub mod context_menu;
 /// Macros for widgets that forward everything to a single inner widget.
 mod delegate;
 pub mod dialog;
+pub mod drawer;
 pub mod dropdown;
 mod field;
 pub mod float;
@@ -73,6 +74,7 @@ pub use container::{
 };
 pub use context_menu::{ContextMenu, context_menu};
 pub use dialog::{Dialog, dialog};
+pub use drawer::{Drawer, drawer};
 pub use dropdown::{Dropdown, dropdown};
 pub use float::{Float, float};
 pub use grid::{Grid, grid};

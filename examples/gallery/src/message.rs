@@ -1,6 +1,6 @@
 use crate::section::Section;
-use crate::shared::{Environment, Field, PreviewTab, Rounding, ThemeChoice};
-use moonveil::widget::{dialog, markdown, snackbar, text_editor};
+use crate::shared::{DrawerKind, Environment, Field, PreviewTab, Rounding, ThemeChoice};
+use moonveil::widget::{dialog, drawer, markdown, snackbar, text_editor};
 
 #[derive(Debug, Clone)]
 pub(super) enum Message {
@@ -12,6 +12,8 @@ pub(super) enum Message {
     Snackbar(snackbar::Message),
     OpenDialog,
     Dialog(dialog::Message),
+    OpenDrawer(DrawerKind),
+    Drawer(drawer::Message),
     ConfirmDeployment,
     IncludePrereleases(bool),
     AcceptTerms(bool),

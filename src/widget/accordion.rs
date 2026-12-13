@@ -57,7 +57,7 @@ const DEFAULT_HEADER_PADDING: Padding = Padding {
 const DEFAULT_CONTENT_PADDING: Padding = Padding {
     top: spacing::SM,
     right: spacing::LG,
-    bottom: spacing::LG,
+    bottom: spacing::SM,
     left: spacing::LG,
 };
 

@@ -90,10 +90,7 @@ fn markdown_source(gallery: &Gallery) -> impl Widget<Message> + '_ {
         ]
         .spacing(9),
     )
-    .padding(iced::Padding {
-        right: spacing::SM,
-        ..PANEL_PADDING
-    })
+    .padding(PANEL_PADDING.right(spacing::SM))
 }
 
 fn markdown_preview(gallery: &Gallery) -> impl Widget<Message> + '_ {
@@ -118,10 +115,7 @@ fn markdown_preview(gallery: &Gallery) -> impl Widget<Message> + '_ {
         ]
         .spacing(9),
     )
-    .padding(iced::Padding {
-        left: spacing::SM,
-        ..PANEL_PADDING
-    })
+    .padding(PANEL_PADDING.left(spacing::SM))
 }
 
 fn syntax_legend() -> impl Widget<Message> + 'static {

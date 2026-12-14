@@ -655,20 +655,19 @@ where
                         shell.request_redraw();
                     }
                 }
-                Event::Touch(touch::Event::FingerLost { .. })
-                    if state.is_pressed => {
-                        state.is_pressed = false;
-                        let now = Instant::now();
-                        state.now = now;
+                Event::Touch(touch::Event::FingerLost { .. }) if state.is_pressed => {
+                    state.is_pressed = false;
+                    let now = Instant::now();
+                    state.now = now;
 
-                        if self.animated {
-                            state.press.go_mut(false, now);
-                        } else {
-                            state.press = new_press_animation(false);
-                        }
-
-                        shell.request_redraw();
+                    if self.animated {
+                        state.press.go_mut(false, now);
+                    } else {
+                        state.press = new_press_animation(false);
                     }
+
+                    shell.request_redraw();
+                }
                 _ => {}
             }
         } else if state.is_pressed {

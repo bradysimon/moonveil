@@ -4,6 +4,8 @@ use moonveil::widget::{dialog, drawer, markdown, snackbar, text_editor};
 
 #[derive(Debug, Clone)]
 pub(super) enum Message {
+    #[cfg(target_arch = "wasm32")]
+    WindowOpened,
     SelectTheme(ThemeChoice),
     SelectRounding(Rounding),
     SelectSection(Section),

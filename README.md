@@ -6,9 +6,8 @@ with both styled versions of standard `iced` widgets and custom widgets.
 ![Gallery](./gallery.png)
 
 Check out the wasm build of the Moonveil gallery to see what it offers, or
-clone the project and run `cargo run -p gallery` to see it locally. Use a
-desktop browser with WebGPU support for the wasm site for the best experience 
-(iced doesn't support mobile well):
+clone the project and run `cargo run -p gallery` to see it locally. The web
+gallery requires WebGPU and works best in a desktop browser:
 
 https://bradysimon.github.io/moonveil/
 

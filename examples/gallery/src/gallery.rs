@@ -80,6 +80,15 @@ impl Gallery {
 
     pub fn update(gallery: &mut Gallery, message: Message) {
         match message {
+            #[cfg(target_arch = "wasm32")]
+            Message::WindowOpened => {
+                if let Some(startup) = web_sys::window()
+                    .and_then(|window| window.document())
+                    .and_then(|document| document.get_element_by_id("gallery-startup"))
+                {
+                    startup.remove();
+                }
+            }
             Message::SelectTheme(choice) => {
                 gallery.theme = choice.resolve(gallery.rounding);
                 gallery.theme_choice = choice;

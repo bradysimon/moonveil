@@ -12,10 +12,15 @@ fn main() -> iced::Result {
     #[cfg(target_arch = "wasm32")]
     load_monospace_font();
 
-    iced::application(Gallery::new, Gallery::update, Gallery::view)
+    let app = iced::application(Gallery::new, Gallery::update, Gallery::view)
         .title("Moonveil Gallery")
-        .theme(Gallery::theme)
-        .run()
+        .theme(Gallery::theme);
+
+    #[cfg(target_arch = "wasm32")]
+    let app =
+        app.subscription(|_| iced::window::open_events().map(|_| message::Message::WindowOpened));
+
+    app.run()
 }
 
 #[cfg(target_arch = "wasm32")]

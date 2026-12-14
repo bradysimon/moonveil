@@ -1,12 +1,12 @@
 use crate::gallery::Gallery;
 use crate::message::Message;
-use crate::ui::{PANEL_PADDING, band, page, panel, section_heading};
+use crate::ui::{PANEL_PADDING, page, panel, section_heading};
 use iced::Length::Fill;
 use moonveil::Widget;
 use moonveil::widget::column;
 use moonveil::widget::text::TextExt as _;
 use moonveil::widget::text_editor::TextEditorExt as _;
-use moonveil::widget::{Row, container, markdown, scrollable, text, text_editor};
+use moonveil::widget::{Row, container, markdown, scrollable, split, text, text_editor};
 use moonveil::{highlighter, spacing};
 
 pub(crate) const MARKDOWN_SAMPLE: &str = r#"# Release notes
@@ -63,7 +63,11 @@ pub(super) fn markdown_section(gallery: &Gallery) -> impl Widget<Message> + '_ {
             Some("Edit the highlighted source to update the rendered preview. Code colors resolve from the active theme's syntax tokens."),
         ))
         .boxed(),
-        band([markdown_source(gallery).boxed(), markdown_preview(gallery).boxed()]).boxed(),
+        split::horizontal(markdown_source(gallery), markdown_preview(gallery))
+            .class(split::Variant::Handle)
+            .start(260..)
+            .end(260..)
+            .boxed(),
         syntax_legend().boxed(),
     ])
 }

@@ -90,7 +90,7 @@ pub(crate) fn sidebar(gallery: &Gallery) -> impl Widget<Message> + '_ {
     )
     .class(container::Variant::Canvas)
     .padding(20)
-    .width(230)
+    .width(Fill)
     .height(Fill)
 }
 

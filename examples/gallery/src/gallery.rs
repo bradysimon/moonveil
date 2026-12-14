@@ -6,7 +6,7 @@ use crate::ui;
 use iced::Length::Fill;
 use moonveil::widget::text::{self, TextExt as _, text};
 use moonveil::widget::{
-    button, column, combo_box, container, dialog, drawer, markdown, row, rule, snackbar,
+    button, column, combo_box, container, dialog, drawer, markdown, row, rule, snackbar, split,
     text_editor, toggle,
 };
 use moonveil::{Theme, Widget, spacing};
@@ -16,6 +16,7 @@ pub(super) struct Gallery {
     pub(super) theme_choice: ThemeChoice,
     pub(super) rounding: Rounding,
     pub(super) section: Section,
+    pub(super) sidebar_width: f32,
     pub(super) include_prereleases: bool,
     pub(super) accepted_terms: bool,
     pub(super) environment: Environment,
@@ -45,6 +46,7 @@ impl Gallery {
             theme: ThemeChoice::Dark.resolve(Rounding::Standard),
             theme_choice: ThemeChoice::Dark,
             rounding: Rounding::Standard,
+            sidebar_width: 230.0,
             section: Section::Overview,
             include_prereleases: true,
             accepted_terms: false,
@@ -86,6 +88,7 @@ impl Gallery {
                 gallery.theme = gallery.theme_choice.resolve(rounding);
                 gallery.rounding = rounding;
             }
+            Message::ResizeSidebar(width) => gallery.sidebar_width = width,
             Message::SelectSection(section) => gallery.section = section,
             Message::Action => {}
             Message::ShowSnackbar(variant) => {
@@ -146,11 +149,15 @@ impl Gallery {
     }
 
     pub fn view(gallery: &Gallery) -> impl Widget<Message> + '_ {
-        let base = container(row![
-            ui::sidebar(gallery),
-            rule::vertical(1).class(rule::Variant::Subtle),
-            ui::workspace(gallery)
-        ])
+        let base = container(
+            split::horizontal(ui::sidebar(gallery), ui::workspace(gallery))
+                .strategy(split::Strategy::Start)
+                .split_at(gallery.sidebar_width)
+                .start(180..=360)
+                .end(480..)
+                .class(split::Variant::Hairline)
+                .on_drag(Message::ResizeSidebar),
+        )
         .class(container::Variant::Canvas)
         .width(Fill)
         .height(Fill);

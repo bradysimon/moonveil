@@ -7,6 +7,7 @@ pub(super) enum Message {
     SelectTheme(ThemeChoice),
     SelectRounding(Rounding),
     SelectSection(Section),
+    ResizeSidebar(f32),
     Action,
     ShowSnackbar(snackbar::Variant),
     Snackbar(snackbar::Message),

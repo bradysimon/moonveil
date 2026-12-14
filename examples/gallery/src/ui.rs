@@ -1,10 +1,14 @@
 //! Shared UI elements used in the gallery example.
+use std::sync::LazyLock;
+
 use iced::Alignment::Center;
 use iced::Length::Fill;
 use iced::{Alignment, Length};
 use moonveil::Widget;
 use moonveil::widget::text::TextExt as _;
-use moonveil::widget::{Space, column, labeled, pick_list, row, rule, scrollable, text};
+use moonveil::widget::{
+    Space, column, labeled, pick_list, row, rule, scrollable, svg, text, tooltip,
+};
 use moonveil::{
     Color, Element, Theme, spacing,
     widget::{Column, Row, button, container},
@@ -15,6 +19,9 @@ use crate::message::Message;
 use crate::section::Section;
 use crate::sections;
 use crate::shared::{Rounding, ThemeChoice};
+
+static GITHUB_LOGO: LazyLock<svg::Handle> =
+    LazyLock::new(|| svg::Handle::from_memory(include_bytes!("assets/github.svg")));
 
 pub(crate) const COLOR_MODE_ICON: &[u8] = br##"
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
@@ -69,7 +76,7 @@ pub(crate) fn sidebar(gallery: &Gallery) -> impl Widget<Message> + '_ {
         );
     }
 
-    container(
+    let body = container(
         column![
             column![
                 text("MOONVEIL")
@@ -84,14 +91,39 @@ pub(crate) fn sidebar(gallery: &Gallery) -> impl Widget<Message> + '_ {
             text("SECTIONS")
                 .size(text::Size::Label)
                 .class(text::Variant::Muted),
-            scrollable(navigation).spacing(4),
+            scrollable(navigation).spacing(4).height(Fill),
         ]
         .spacing(spacing::MD),
     )
-    .class(container::Variant::Canvas)
-    .padding(20)
+    .padding(iced::Padding::new(20.0).bottom(0))
     .width(Fill)
-    .height(Fill)
+    .height(Fill);
+
+    let footer = container(tooltip(
+        button(
+            svg(GITHUB_LOGO.clone())
+                .class(svg::Variant::Secondary)
+                .width(20)
+                .height(20),
+        )
+        .class(button::Variant::Ghost)
+        .padding(8)
+        .on_press(Message::OpenGitHub),
+        text("View on GitHub").size(text::Size::Label),
+        tooltip::Position::Right,
+    ))
+    .padding(iced::Padding {
+        top: 8.0,
+        right: 12.0,
+        bottom: 12.0,
+        left: 12.0,
+    })
+    .width(Fill);
+
+    container(column![body, footer])
+        .class(container::Variant::Canvas)
+        .width(Fill)
+        .height(Fill)
 }
 
 pub(crate) fn workspace(gallery: &Gallery) -> impl Widget<Message> + '_ {

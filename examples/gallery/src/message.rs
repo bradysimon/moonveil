@@ -29,4 +29,5 @@ pub(super) enum Message {
     EditNotes(text_editor::Action),
     EditMarkdown(text_editor::Action),
     OpenLink(markdown::Uri),
+    OpenGitHub,
 }

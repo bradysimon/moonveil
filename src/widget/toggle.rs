@@ -655,8 +655,8 @@ where
                         shell.request_redraw();
                     }
                 }
-                Event::Touch(touch::Event::FingerLost { .. }) => {
-                    if state.is_pressed {
+                Event::Touch(touch::Event::FingerLost { .. })
+                    if state.is_pressed => {
                         state.is_pressed = false;
                         let now = Instant::now();
                         state.now = now;
@@ -669,7 +669,6 @@ where
 
                         shell.request_redraw();
                     }
-                }
                 _ => {}
             }
         } else if state.is_pressed {

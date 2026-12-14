@@ -639,8 +639,8 @@ impl State {
     }
 
     fn transition_status(&mut self, next: Status, animated: bool, now: Instant) {
-        if let Some(prev) = self.last_status {
-            if prev != next {
+        if let Some(prev) = self.last_status
+            && prev != next {
                 if animated {
                     self.status_transition = Some((prev, next));
                     self.status_anim = new_status_animation(0.0);
@@ -650,7 +650,6 @@ impl State {
                     self.status_anim = new_status_animation(1.0);
                 }
             }
-        }
         self.last_status = Some(next);
     }
 
@@ -886,8 +885,8 @@ fn update_slider<T, Message>(
             _ => {}
         }
 
-        if let Some((new_value, animate_position)) = pending_change {
-            if (value.to_f64() - new_value.to_f64()).abs() > f64::EPSILON {
+        if let Some((new_value, animate_position)) = pending_change
+            && (value.to_f64() - new_value.to_f64()).abs() > f64::EPSILON {
                 shell.publish(on_change(new_value));
                 *value = new_value;
                 let now = Instant::now();
@@ -899,7 +898,6 @@ fn update_slider<T, Message>(
                 );
                 shell.request_redraw();
             }
-        }
     }
 
     let current_status = if disabled {

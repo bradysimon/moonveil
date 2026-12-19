@@ -1,4 +1,4 @@
-use iced_core::{Background, Border, Color, Point, Rectangle, Shadow, Size, mouse};
+use iced_core::{Background, Border, Color, Pixels, Point, Rectangle, Shadow, Size, mouse};
 
 use super::{Item, defaults::*};
 use crate::{
@@ -25,6 +25,7 @@ pub struct Style {
     pub disabled_text_color: Color,
     pub section_text_color: Color,
     pub leading_color: Color,
+    pub check_color: Color,
     pub hover_background: Background,
     pub separator_color: Color,
     pub scrollbar_color: Color,
@@ -97,6 +98,7 @@ pub fn appearance(theme: &Theme, variant: Variant) -> Style {
         disabled_text_color: theme.colors().content.disabled.into(),
         section_text_color: theme.colors().content.muted.into(),
         leading_color: theme.colors().content.secondary.into(),
+        check_color: theme.colors().accent.foreground.into(),
         hover_background: Background::Color(
             theme
                 .interaction_on(Surface::Overlay, Interaction::Selected)
@@ -108,11 +110,42 @@ pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     }
 }
 
+/// How a dropdown menu determines its width.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub enum Width {
+    /// Sizes the menu to at least the default width, growing to match a wider trigger.
+    #[default]
+    Auto,
+    /// Matches the trigger's laid-out width (floored at the minimum menu width).
+    MatchTrigger,
+    /// Uses an explicit width in pixels (floored at the minimum menu width).
+    Fixed(f32),
+}
+
+impl From<Pixels> for Width {
+    fn from(width: Pixels) -> Self {
+        Self::Fixed(width.0)
+    }
+}
+
+impl From<f32> for Width {
+    fn from(width: f32) -> Self {
+        Self::Fixed(width)
+    }
+}
+
+impl From<u32> for Width {
+    fn from(width: u32) -> Self {
+        Self::Fixed(width as f32)
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Layout {
     pub bounds: Rectangle,
     pub content_height: f32,
     pub scroll_offset: f32,
+    pub has_selected: bool,
     pub has_leading: bool,
 }
 
@@ -127,14 +160,17 @@ pub fn layout<Message, Font>(
     items: &[Item<'_, Message, Font>],
     scroll_offset: f32,
     trigger: Rectangle,
-    width: Option<f32>,
+    width: Width,
     max_height: f32,
     offset: f32,
     viewport: Rectangle,
 ) -> Layout {
-    let menu_width = width
-        .unwrap_or(trigger.width.max(DEFAULT_WIDTH))
-        .max(MIN_WIDTH);
+    let menu_width = match width {
+        Width::Auto => trigger.width.max(DEFAULT_WIDTH),
+        Width::MatchTrigger => trigger.width,
+        Width::Fixed(width) => width,
+    }
+    .max(MIN_WIDTH);
     let content_height = content_height(items);
     let height = content_height
         .min(max_height)
@@ -143,6 +179,7 @@ pub fn layout<Message, Font>(
     Layout {
         bounds,
         content_height,
+        has_selected: items.iter().any(Item::is_selected),
         scroll_offset: scroll_offset.clamp(0.0, max_scroll_offset(content_height, bounds.height)),
         has_leading: items.iter().any(Item::has_leading),
     }
@@ -311,6 +348,18 @@ pub fn clamp_scroll_offset(offset: &mut f32, menu: &Layout) {
         0.0,
         max_scroll_offset(menu.content_height, menu.bounds.height),
     );
+}
+pub fn scroll_offset_for_item<Message, Font>(
+    items: &[Item<'_, Message, Font>],
+    index: usize,
+    menu: &Layout,
+) -> f32 {
+    let item_top = items.iter().take(index).map(item_height).sum::<f32>();
+    let item_center = item_top + item_height(&items[index]) / 2.0;
+    let visible_height = (menu.bounds.height - MENU_PADDING * 2.0).max(0.0);
+    let mut offset = item_center - visible_height / 2.0;
+    clamp_scroll_offset(&mut offset, menu);
+    offset
 }
 pub fn scroll_delta_y(delta: &mouse::ScrollDelta) -> f32 {
     match delta {

@@ -10,6 +10,7 @@ pub enum Item<'a, Message, Font = iced_core::Font> {
         title: Cow<'a, str>,
         on_press: Option<Message>,
         leading: Option<Leading<Font>>,
+        selected: bool,
     },
     /// A non-interactive section header.
     Section { title: Cow<'a, str> },
@@ -27,6 +28,20 @@ impl<Message, Font> Item<'_, Message, Font> {
         } = &mut self
         {
             *item_leading = Some(leading.into());
+        }
+
+        self
+    }
+
+    /// Marks whether an action item is currently selected.
+    #[must_use]
+    pub fn selected(mut self, selected: bool) -> Self {
+        if let Self::Action {
+            selected: item_selected,
+            ..
+        } = &mut self
+        {
+            *item_selected = selected;
         }
 
         self
@@ -52,6 +67,10 @@ impl<Message, Font> Item<'_, Message, Font> {
                 ..
             }
         )
+    }
+
+    pub(super) fn is_selected(&self) -> bool {
+        matches!(self, Self::Action { selected: true, .. })
     }
 
     pub(super) fn message(&self) -> Option<&Message> {
@@ -114,6 +133,10 @@ impl<Font> Leading<Font> {
         self.shaping = shaping;
         self
     }
+}
+
+pub(super) fn selected_index<Message, Font>(items: &[Item<'_, Message, Font>]) -> Option<usize> {
+    items.iter().position(Item::is_selected)
 }
 
 pub(super) fn first_navigable_index<Message, Font>(

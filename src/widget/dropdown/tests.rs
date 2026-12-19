@@ -52,7 +52,7 @@ fn hit_testing_returns_disabled_rows_without_activating_them() {
         &items,
         0.0,
         trigger,
-        Some(DEFAULT_WIDTH),
+        MenuWidth::Fixed(DEFAULT_WIDTH),
         MAX_HEIGHT,
         4.0,
         Rectangle::with_size(Size::new(800.0, 600.0)),
@@ -74,7 +74,7 @@ fn hidden_scrolled_rows_do_not_hit_through_padding() {
         &items,
         ITEM_HEIGHT,
         trigger,
-        Some(DEFAULT_WIDTH),
+        MenuWidth::Fixed(DEFAULT_WIDTH),
         100.0,
         4.0,
         Rectangle::with_size(Size::new(800.0, 600.0)),
@@ -94,7 +94,7 @@ fn menu_flips_above_trigger_near_viewport_bottom() {
         &items,
         0.0,
         trigger,
-        Some(DEFAULT_WIDTH),
+        MenuWidth::Fixed(DEFAULT_WIDTH),
         MAX_HEIGHT,
         4.0,
         Rectangle::with_size(Size::new(800.0, 600.0)),
@@ -115,7 +115,7 @@ fn menu_opens_below_when_overlay_has_room_beyond_parent_viewport() {
         &items,
         0.0,
         trigger,
-        Some(DEFAULT_WIDTH),
+        MenuWidth::Fixed(DEFAULT_WIDTH),
         MAX_HEIGHT,
         4.0,
         parent_viewport,
@@ -124,7 +124,7 @@ fn menu_opens_below_when_overlay_has_room_beyond_parent_viewport() {
         &items,
         0.0,
         trigger,
-        Some(DEFAULT_WIDTH),
+        MenuWidth::Fixed(DEFAULT_WIDTH),
         MAX_HEIGHT,
         4.0,
         overlay_viewport,
@@ -144,7 +144,7 @@ fn scroll_offset_is_clamped_to_content() {
         &items,
         0.0,
         trigger,
-        Some(DEFAULT_WIDTH),
+        MenuWidth::Fixed(DEFAULT_WIDTH),
         120.0,
         4.0,
         Rectangle::with_size(Size::new(800.0, 600.0)),
@@ -169,7 +169,7 @@ fn scrollable_rows_leave_a_gap_before_the_scrollbar() {
         &items,
         0.0,
         trigger,
-        Some(DEFAULT_WIDTH),
+        MenuWidth::Fixed(DEFAULT_WIDTH),
         120.0,
         4.0,
         Rectangle::with_size(Size::new(800.0, 600.0)),
@@ -189,7 +189,7 @@ fn non_scrollable_rows_use_symmetric_padding() {
         &items,
         0.0,
         trigger,
-        Some(DEFAULT_WIDTH),
+        MenuWidth::Fixed(DEFAULT_WIDTH),
         MAX_HEIGHT,
         4.0,
         Rectangle::with_size(Size::new(800.0, 600.0)),
@@ -212,4 +212,217 @@ fn menu_corners_are_concentric_with_control_corners() {
         style.border.radius.top_left,
         theme.appearance().radius.sm + MENU_PADDING
     );
+}
+
+#[test]
+fn opening_activates_selected_item() {
+    let items = vec![
+        section("Primary"),
+        item("One", Message::One),
+        item("Two", Message::Two).selected(true),
+        item("Three", Message::Three),
+    ];
+    let mut state = State::new();
+    state.open(&items);
+    assert_eq!(state.active_index, Some(2));
+}
+
+#[test]
+fn opening_falls_back_to_first_enabled_when_selected_is_disabled() {
+    let items = vec![
+        item("One", Message::One),
+        item("Two", Message::Two).disabled(true).selected(true),
+        item("Three", Message::Three),
+    ];
+    let mut state = State::new();
+    state.open(&items);
+    assert_eq!(state.active_index, Some(0));
+}
+
+#[test]
+fn scroll_offset_for_item_centers_selected_and_clamps_to_bounds() {
+    let items = (0..20)
+        .map(|index| item(format!("Item {index}"), Message::One).selected(index == 10))
+        .collect::<Vec<_>>();
+    let trigger = Rectangle::new(Point::new(10.0, 10.0), Size::new(120.0, 30.0));
+    let menu = layout(
+        &items,
+        0.0,
+        trigger,
+        MenuWidth::Fixed(DEFAULT_WIDTH),
+        120.0,
+        4.0,
+        Rectangle::with_size(Size::new(800.0, 600.0)),
+    );
+
+    assert_eq!(scroll_offset_for_item(&items, 0, &menu), 0.0);
+    assert_eq!(
+        scroll_offset_for_item(&items, 19, &menu),
+        max_scroll_offset(menu.content_height, menu.bounds.height)
+    );
+
+    let mid_offset = scroll_offset_for_item(&items, 10, &menu);
+    let scrolled_menu = layout(
+        &items,
+        mid_offset,
+        trigger,
+        MenuWidth::Fixed(DEFAULT_WIDTH),
+        120.0,
+        4.0,
+        Rectangle::with_size(Size::new(800.0, 600.0)),
+    );
+    let row = item_bounds(&items, 10, &scrolled_menu);
+    let content = content_bounds(&scrolled_menu);
+    assert!((row.center_y() - content.center_y()).abs() < 0.01);
+}
+
+#[test]
+fn layout_respects_trigger_length() {
+    let base = iced_widget::Space::new().width(Length::Fill).height(24.0);
+    let mut widget: Dropdown<'_, Message, ()> = dropdown(base, menu());
+    let mut tree = Tree::new(&widget);
+    widget.diff(&mut tree);
+
+    widget.layout(
+        &mut tree,
+        &(),
+        &layout::Limits::new(Size::ZERO, Size::new(320.0, 200.0)),
+    );
+
+    assert_eq!(tree.size.width, 320.0);
+    assert_eq!(tree.size.height, 24.0);
+}
+
+#[test]
+fn opening_overlay_scrolls_to_selected_item_once() {
+    let items = (0..20)
+        .map(|index| item(format!("Item {index}"), Message::One).selected(index == 15))
+        .collect::<Vec<_>>();
+    let base = iced_widget::Space::new().width(120.0).height(24.0);
+    let mut widget: Dropdown<'_, Message, ()> =
+        dropdown(base, items).max_height(120.0).is_open(true);
+    let mut tree = Tree::new(&widget);
+    widget.diff(&mut tree);
+    let window = Size::new(800.0, 600.0);
+    let viewport = Rectangle::with_size(window);
+
+    widget.layout(&mut tree, &(), &layout::Limits::new(Size::ZERO, window));
+    {
+        let layout = iced_core::Layout::new(tree.size);
+        let _ = widget.overlay(&mut tree, layout, &(), &viewport, Vector::ZERO, window);
+    }
+
+    let state = tree.state.downcast_ref::<State>();
+    assert!(state.scroll_offset > 0.0);
+    assert!(!state.needs_initial_scroll);
+}
+
+#[test]
+fn layout_tracks_whether_any_item_is_selected() {
+    let trigger = Rectangle::new(Point::new(10.0, 10.0), Size::new(120.0, 30.0));
+    let viewport = Rectangle::with_size(Size::new(800.0, 600.0));
+
+    let unselected = vec![item("One", Message::One), item("Two", Message::Two)];
+    let unselected_menu = layout(
+        &unselected,
+        0.0,
+        trigger,
+        MenuWidth::Fixed(DEFAULT_WIDTH),
+        MAX_HEIGHT,
+        4.0,
+        viewport,
+    );
+    assert!(!unselected_menu.has_selected);
+
+    let selected = vec![
+        item("One", Message::One),
+        item("Two", Message::Two).selected(true),
+    ];
+    let selected_menu = layout(
+        &selected,
+        0.0,
+        trigger,
+        MenuWidth::Fixed(DEFAULT_WIDTH),
+        MAX_HEIGHT,
+        4.0,
+        viewport,
+    );
+    assert!(selected_menu.has_selected);
+}
+
+#[test]
+fn menu_width_policies_resolve_expected_widths() {
+    let items = menu();
+    let viewport = Rectangle::with_size(Size::new(800.0, 600.0));
+    let narrow_trigger = Rectangle::new(Point::new(10.0, 10.0), Size::new(160.0, 30.0));
+    let wide_trigger = Rectangle::new(Point::new(10.0, 10.0), Size::new(280.0, 30.0));
+    let tiny_trigger = Rectangle::new(Point::new(10.0, 10.0), Size::new(80.0, 30.0));
+
+    let auto_narrow = layout(
+        &items,
+        0.0,
+        narrow_trigger,
+        MenuWidth::Auto,
+        MAX_HEIGHT,
+        4.0,
+        viewport,
+    );
+    let auto_wide = layout(
+        &items,
+        0.0,
+        wide_trigger,
+        MenuWidth::Auto,
+        MAX_HEIGHT,
+        4.0,
+        viewport,
+    );
+    let match_narrow = layout(
+        &items,
+        0.0,
+        narrow_trigger,
+        MenuWidth::MatchTrigger,
+        MAX_HEIGHT,
+        4.0,
+        viewport,
+    );
+    let match_tiny = layout(
+        &items,
+        0.0,
+        tiny_trigger,
+        MenuWidth::MatchTrigger,
+        MAX_HEIGHT,
+        4.0,
+        viewport,
+    );
+    let fixed = layout(
+        &items,
+        0.0,
+        wide_trigger,
+        MenuWidth::Fixed(180.0),
+        MAX_HEIGHT,
+        4.0,
+        viewport,
+    );
+
+    assert_eq!(auto_narrow.bounds.width, DEFAULT_WIDTH);
+    assert_eq!(auto_wide.bounds.width, 280.0);
+    assert_eq!(match_narrow.bounds.width, 160.0);
+    assert_eq!(match_tiny.bounds.width, MIN_WIDTH);
+    assert_eq!(fixed.bounds.width, 180.0);
+}
+
+#[test]
+fn dropdown_width_sets_trigger_width() {
+    let base = iced_widget::Space::new().width(Length::Shrink).height(24.0);
+    let mut widget: Dropdown<'_, Message, ()> = dropdown(base, menu()).width(180.0);
+    let mut tree = Tree::new(&widget);
+    widget.diff(&mut tree);
+
+    widget.layout(
+        &mut tree,
+        &(),
+        &layout::Limits::new(Size::ZERO, Size::new(400.0, 200.0)),
+    );
+
+    assert_eq!(tree.size.width, 180.0);
 }

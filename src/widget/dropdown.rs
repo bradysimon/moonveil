@@ -9,7 +9,7 @@ mod tests;
 use std::borrow::Cow;
 
 use crate::{
-    Element, Radii, Theme,
+    Element, Radii, Theme, icon,
     token::{Interaction, Surface},
 };
 use defaults::*;
@@ -20,6 +20,7 @@ use iced_core::{
     layout::{self},
     mouse, overlay,
     renderer::{self, Quad},
+    svg,
     text::{self, Text},
     touch,
     widget::{Operation, Tree, tree},
@@ -27,6 +28,7 @@ use iced_core::{
 };
 pub use item::{Item, Leading};
 use menu::Hit;
+pub use menu::Width as MenuWidth;
 
 /// The default padding applied around dropdown content.
 pub const PADDING: Padding = Padding {
@@ -43,7 +45,7 @@ pub fn dropdown<'a, Message, Renderer>(
 ) -> Dropdown<'a, Message, Renderer>
 where
     Message: Clone + 'a,
-    Renderer: text::Renderer + 'a,
+    Renderer: text::Renderer + svg::Renderer + 'a,
 {
     Dropdown::new(base, items)
 }
@@ -54,6 +56,7 @@ pub fn item<'a, Message>(title: impl Into<Cow<'a, str>>, message: Message) -> It
         title: title.into(),
         on_press: Some(message),
         leading: None,
+        selected: false,
     }
 }
 /// Creates an action item with an optional message.
@@ -65,6 +68,7 @@ pub fn item_maybe<'a, Message>(
         title: title.into(),
         on_press: message,
         leading: None,
+        selected: false,
     }
 }
 /// Creates a non-action section heading.
@@ -81,12 +85,13 @@ pub fn separator<Message>() -> Item<'static, Message> {
 pub struct Dropdown<'a, Message, Renderer = iced_widget::Renderer>
 where
     Message: Clone + 'a,
-    Renderer: text::Renderer + 'a,
+    Renderer: text::Renderer + svg::Renderer + 'a,
 {
     base: Element<'a, Message, Renderer>,
     items: Vec<Item<'a, Message>>,
     padding: Padding,
-    width: Option<f32>,
+    width: Option<Length>,
+    menu_width: MenuWidth,
     max_height: f32,
     offset: f32,
     disabled: bool,
@@ -101,7 +106,7 @@ where
 impl<'a, Message, Renderer> Dropdown<'a, Message, Renderer>
 where
     Message: Clone + 'a,
-    Renderer: text::Renderer + 'a,
+    Renderer: text::Renderer + svg::Renderer + 'a,
 {
     /// Creates a dropdown around a base element and menu items.
     pub fn new(
@@ -113,6 +118,7 @@ where
             items: items.into_iter().collect(),
             padding: PADDING,
             width: None,
+            menu_width: MenuWidth::default(),
             max_height: MAX_HEIGHT,
             offset: 4.0,
             disabled: false,
@@ -125,10 +131,17 @@ where
         }
     }
 
-    /// Sets the dropdown menu width.
+    /// Sets the trigger width.
     #[must_use]
-    pub fn width(mut self, width: impl Into<Pixels>) -> Self {
-        self.width = Some(width.into().0.max(MIN_WIDTH));
+    pub fn width(mut self, width: impl Into<Length>) -> Self {
+        self.width = Some(width.into());
+        self
+    }
+
+    /// Sets how the dropdown menu determines its width.
+    #[must_use]
+    pub fn menu_width(mut self, width: impl Into<MenuWidth>) -> Self {
+        self.menu_width = width.into();
         self
     }
 
@@ -219,6 +232,8 @@ struct State {
     active_index: Option<usize>,
     scroll_offset: f32,
     scroll_drag: Option<ScrollDrag>,
+    /// We scroll to the selected item once when the overlay opens.
+    needs_initial_scroll: bool,
 }
 #[derive(Debug, Clone, Copy)]
 struct ScrollDrag {
@@ -231,19 +246,24 @@ impl State {
             active_index: None,
             scroll_offset: 0.0,
             scroll_drag: None,
+            needs_initial_scroll: false,
         }
     }
     fn open<Message, Font>(&mut self, items: &[Item<'_, Message, Font>]) {
         self.is_open = true;
-        self.active_index = item::first_navigable_index(items);
+        self.active_index = item::selected_index(items)
+            .filter(|&index| items[index].is_enabled())
+            .or_else(|| item::first_navigable_index(items));
         self.scroll_offset = 0.0;
         self.scroll_drag = None;
+        self.needs_initial_scroll = true;
     }
     fn close(&mut self) {
         self.is_open = false;
         self.active_index = None;
         self.scroll_offset = 0.0;
         self.scroll_drag = None;
+        self.needs_initial_scroll = false;
     }
     fn move_next<Message, Font>(&mut self, items: &[Item<'_, Message, Font>]) {
         self.active_index = self
@@ -262,14 +282,14 @@ impl State {
 impl<Message, Renderer> iced_core::widget::Meta for Dropdown<'_, Message, Renderer>
 where
     Message: Clone,
-    Renderer: text::Renderer,
+    Renderer: text::Renderer + svg::Renderer,
 {
 }
 
 impl<Message, Renderer> Widget<Message, Theme, Renderer> for Dropdown<'_, Message, Renderer>
 where
     Message: Clone,
-    Renderer: text::Renderer,
+    Renderer: text::Renderer + svg::Renderer,
 {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<State>()
@@ -284,7 +304,8 @@ where
     }
 
     fn size(&self) -> Size<Length> {
-        self.base.size()
+        let size = self.base.size();
+        Size::new(self.width.unwrap_or(size.width), size.height)
     }
 
     fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
@@ -296,11 +317,12 @@ where
                 state.close();
             }
         }
+        let size = self.size();
         layout::padded(
             tree,
             limits,
-            Length::Fit,
-            Length::Fit,
+            size.width,
+            size.height,
             self.padding,
             |tree, limits| {
                 self.base.layout(tree, renderer, limits);
@@ -470,7 +492,7 @@ where
         let overlay = DropdownOverlay {
             state,
             items: &self.items,
-            width: self.width,
+            menu_width: self.menu_width,
             max_height: self.max_height,
             offset: self.offset,
             trigger: layout.bounds() + translation,
@@ -479,6 +501,13 @@ where
             window,
         };
         let menu = overlay.menu();
+        if overlay.state.needs_initial_scroll {
+            overlay.state.needs_initial_scroll = false;
+            if let Some(index) = item::selected_index(overlay.items) {
+                overlay.state.scroll_offset =
+                    menu::scroll_offset_for_item(overlay.items, index, &menu);
+            }
+        }
         menu::clamp_scroll_offset(&mut overlay.state.scroll_offset, &menu);
         vec![overlay::Element::new(Box::new(overlay))]
     }
@@ -487,7 +516,7 @@ where
 struct DropdownOverlay<'a, 'b, Message> {
     state: &'b mut State,
     items: &'b [Item<'a, Message>],
-    width: Option<f32>,
+    menu_width: MenuWidth,
     max_height: f32,
     offset: f32,
     trigger: Rectangle,
@@ -502,7 +531,7 @@ impl<Message> DropdownOverlay<'_, '_, Message> {
             self.items,
             self.state.scroll_offset,
             self.trigger,
-            self.width,
+            self.menu_width,
             self.max_height,
             self.offset,
             Rectangle::with_size(self.window),
@@ -652,7 +681,7 @@ impl<Message, Renderer> overlay::Overlay<Message, Theme, Renderer>
     for DropdownOverlay<'_, '_, Message>
 where
     Message: Clone,
-    Renderer: text::Renderer,
+    Renderer: text::Renderer + svg::Renderer,
 {
     fn update(
         &mut self,
@@ -736,7 +765,7 @@ fn ensure_active_visible<Message, Font>(
     menu::clamp_scroll_offset(&mut state.scroll_offset, menu);
 }
 
-fn draw_menu<Message, Renderer: text::Renderer>(
+fn draw_menu<Message, Renderer: text::Renderer + svg::Renderer>(
     renderer: &mut Renderer,
     style: &menu::Style,
     items: &[Item<'_, Message>],
@@ -769,7 +798,7 @@ fn draw_menu<Message, Renderer: text::Renderer>(
     );
 }
 
-fn draw_items<Message, Renderer: text::Renderer>(
+fn draw_items<Message, Renderer: text::Renderer + svg::Renderer>(
     renderer: &mut Renderer,
     style: &menu::Style,
     items: &[Item<'_, Message>],
@@ -818,6 +847,7 @@ fn draw_items<Message, Renderer: text::Renderer>(
                 title,
                 on_press,
                 leading,
+                selected,
             } => {
                 let enabled = on_press.is_some();
                 if active_index == Some(index) && enabled {
@@ -833,6 +863,11 @@ fn draw_items<Message, Renderer: text::Renderer>(
                 }
                 let leading_width = if menu.has_leading {
                     LEADING_SIZE + LEADING_GAP
+                } else {
+                    0.0
+                };
+                let trailing_width = if menu.has_selected {
+                    CHECK_SIZE + CHECK_GAP
                 } else {
                     0.0
                 };
@@ -858,7 +893,11 @@ fn draw_items<Message, Renderer: text::Renderer>(
                     Text {
                         content: title.to_string(),
                         bounds: Size::new(
-                            bounds.width - ITEM_HORIZONTAL_PADDING * 2.0 - leading_width,
+                            (bounds.width
+                                - ITEM_HORIZONTAL_PADDING * 2.0
+                                - leading_width
+                                - trailing_width)
+                                .max(0.0),
                             bounds.height,
                         ),
                         size: Pixels(13.0),
@@ -882,6 +921,22 @@ fn draw_items<Message, Renderer: text::Renderer>(
                     },
                     viewport,
                 );
+                if *selected {
+                    renderer.draw_svg(
+                        svg::Svg::new(icon::check()).color(if enabled {
+                            style.check_color
+                        } else {
+                            style.disabled_text_color
+                        }),
+                        Rectangle {
+                            x: bounds.x + bounds.width - ITEM_HORIZONTAL_PADDING - CHECK_SIZE,
+                            y: bounds.center_y() - CHECK_SIZE / 2.0,
+                            width: CHECK_SIZE,
+                            height: CHECK_SIZE,
+                        },
+                        viewport,
+                    );
+                }
             }
         }
     }

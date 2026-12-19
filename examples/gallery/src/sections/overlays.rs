@@ -150,7 +150,7 @@ fn action_menu_panel() -> impl Widget<Message> + 'static {
                         dropdown::item("Rollback release", Message::Action),
                     ],
                 )
-                .width(158),
+                .menu_width(158),
                 dropdown(
                     text("Configuration  ↓"),
                     [
@@ -161,7 +161,7 @@ fn action_menu_panel() -> impl Widget<Message> + 'static {
                 )
                 .class(dropdown::Variant::Subtle)
                 .menu_class(dropdown::menu::Variant::Subtle)
-                .width(158),
+                .menu_width(158),
             ]
             .spacing(spacing::SM),
             context_menu(

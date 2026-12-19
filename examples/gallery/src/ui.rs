@@ -7,7 +7,7 @@ use iced::{Alignment, Length};
 use moonveil::Widget;
 use moonveil::widget::text::TextExt as _;
 use moonveil::widget::{
-    Space, column, labeled, pick_list, row, rule, scrollable, svg, text, tooltip,
+    Space, column, dropdown, labeled, row, rule, scrollable, svg, text, tooltip,
 };
 use moonveil::{
     Color, Element, Theme, spacing,
@@ -22,6 +22,13 @@ use crate::shared::{Rounding, ThemeChoice};
 
 static GITHUB_LOGO: LazyLock<svg::Handle> =
     LazyLock::new(|| svg::Handle::from_memory(include_bytes!("assets/github.svg")));
+
+static CHEVRON_DOWN: LazyLock<svg::Handle> = LazyLock::new(|| {
+    svg::Handle::from_memory(
+        br##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>"##
+            .as_slice(),
+    )
+});
 
 pub(crate) const COLOR_MODE_ICON: &[u8] = br##"
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
@@ -137,19 +144,52 @@ pub(crate) fn workspace(gallery: &Gallery) -> impl Widget<Message> + '_ {
     .height(Fill)
 }
 
+fn select_dropdown<'a, T: Copy + PartialEq + 'a>(
+    selected: T,
+    options: &'a [T],
+    label: impl Fn(T) -> &'static str,
+    on_select: impl Fn(T) -> Message,
+    width: impl Into<Length>,
+) -> impl Widget<Message> + 'a {
+    let trigger = row![
+        text(label(selected))
+            .size(text::Size::default())
+            .class(text::Variant::Primary),
+        Space::new().width(Fill),
+        svg(CHEVRON_DOWN.clone())
+            .class(svg::Variant::Muted)
+            .width(14)
+            .height(14),
+    ]
+    .align_y(Center)
+    .spacing(spacing::SM);
+
+    let items = options.iter().copied().map(|option| {
+        dropdown::item(label(option), on_select(option)).selected(option == selected)
+    });
+
+    dropdown(trigger, items)
+        .class(dropdown::Variant::Standard)
+        .padding([6.0, 10.0])
+        .width(width)
+        .menu_width(dropdown::MenuWidth::MatchTrigger)
+}
+
 pub(crate) fn toolbar(gallery: &Gallery) -> impl Widget<Message> + '_ {
-    let theme_picker = pick_list(Some(gallery.theme_choice), ThemeChoice::ALL, |choice| {
-        choice.label().to_string()
-    })
-    .class(pick_list::Variant::Standard)
-    .on_select(Message::SelectTheme)
-    .width(220);
-    let rounding_picker = pick_list(Some(gallery.rounding), Rounding::ALL, |rounding| {
-        rounding.label().to_string()
-    })
-    .class(pick_list::Variant::Standard)
-    .on_select(Message::SelectRounding)
-    .width(140);
+    let theme_picker = select_dropdown(
+        gallery.theme_choice,
+        &ThemeChoice::ALL,
+        ThemeChoice::label,
+        Message::SelectTheme,
+        150.0,
+    );
+    let rounding_picker = select_dropdown(
+        gallery.rounding,
+        &Rounding::ALL,
+        Rounding::label,
+        Message::SelectRounding,
+        150.0,
+    );
 
     container(
         row![

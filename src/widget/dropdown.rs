@@ -234,7 +234,7 @@ struct State {
     active_index: Option<usize>,
     scroll_offset: f32,
     scroll_drag: Option<ScrollDrag>,
-    /// We scroll to the selected item once when the overlay opens.
+    /// Whether the overlay still needs to reveal the initial active item.
     needs_initial_scroll: bool,
     /// Cached cumulative item offsets and row flags for the open menu.
     metrics: menu::Metrics,
@@ -567,9 +567,13 @@ where
         let menu = overlay.menu();
         if overlay.state.needs_initial_scroll {
             overlay.state.needs_initial_scroll = false;
-            if let Some(index) = item::selected_index(overlay.items) {
+            if let Some(index) = overlay.state.active_index
+                && overlay.items[index].is_selected()
+            {
                 overlay.state.scroll_offset =
                     menu::scroll_offset_for_item(&overlay.state.metrics, index, &menu);
+            } else {
+                ensure_active_visible(overlay.state, &menu);
             }
         }
         menu::clamp_scroll_offset(&mut overlay.state.scroll_offset, &menu);

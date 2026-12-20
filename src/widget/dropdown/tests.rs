@@ -297,6 +297,35 @@ fn opening_overlay_scrolls_to_selected_item_once() {
     assert!(!state.needs_initial_scroll);
 }
 
+/// Should a dropdown open with a selected item that's disabled,
+/// we don't want to scroll to it since it's not the focused item.
+#[test]
+fn opening_overlay_keeps_active_row_visible_when_selected_is_disabled() {
+    let max_height = 120.0;
+    for active_index in [Some(0), Some(10), None] {
+        let items = (0..20).map(|index| {
+            item(format!("Item {index}"), Message::One)
+                .disabled(Some(index) != active_index)
+                .selected(index == 19)
+        });
+        let base = iced_widget::Space::new().width(120.0).height(24.0);
+        let mut widget: Dropdown<'_, Message, ()> =
+            dropdown(base, items).max_height(max_height).is_open(true);
+        let mut tree = Tree::new(&widget);
+        open_overlay(&mut widget, &mut tree);
+
+        let state = tree.state.downcast_ref::<State>();
+        assert_eq!(state.active_index, active_index);
+        if let Some(index) = active_index {
+            let menu = layout_scrolled(&state.metrics, state.scroll_offset, max_height);
+            let row = item_bounds(&state.metrics, index, &menu);
+            assert_eq!(row.intersection(&content_bounds(&menu)), Some(row));
+        } else {
+            assert_eq!(state.scroll_offset, 0.0);
+        }
+    }
+}
+
 #[test]
 fn layout_tracks_whether_any_item_is_selected() {
     let unselected = Metrics::from_items(&[item("One", Message::One), item("Two", Message::Two)]);

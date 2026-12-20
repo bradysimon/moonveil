@@ -1,5 +1,5 @@
 use crate::section::Section;
-use crate::shared::{DrawerKind, Environment, Field, PreviewTab, Rounding, ThemeChoice};
+use crate::shared::{DrawerKind, Environment, Field, PreviewTab, Region, Rounding, ThemeChoice};
 use moonveil::widget::{dialog, drawer, markdown, snackbar, text_editor};
 
 #[derive(Debug, Clone)]
@@ -21,6 +21,10 @@ pub(super) enum Message {
     IncludePrereleases(bool),
     AcceptTerms(bool),
     SelectEnvironment(Environment),
+    SelectRequestEnvironment(Environment),
+    SelectRegion(Region),
+    SelectFallbackRegion(Region),
+    ResetFields,
     SelectPreviewTab(PreviewTab),
     AutoRetry(bool),
     IncidentAlerts(bool),
@@ -28,7 +32,6 @@ pub(super) enum Message {
     ZoomChanged(f32),
     AlertThresholdChanged(f32),
     EditField(Field, String),
-    EditNotes(text_editor::Action),
     EditMarkdown(text_editor::Action),
     OpenLink(markdown::Uri),
     OpenGitHub,

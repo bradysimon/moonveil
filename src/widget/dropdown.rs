@@ -55,6 +55,8 @@ where
 }
 
 /// Creates a single-select dropdown whose trigger displays the selected option.
+///
+/// Use [`select_maybe`] when there can initially be no selection.
 pub fn select<'a, T, Label, Message, Renderer>(
     selected: impl Borrow<T>,
     options: impl IntoIterator<Item = T>,
@@ -67,10 +69,34 @@ where
     Message: Clone + 'a,
     Renderer: text::Renderer + svg::Renderer + 'a,
 {
-    let selected = selected.borrow();
-    let trigger = trigger(label(selected));
+    select_maybe(Some(selected), "", options, label, on_select)
+}
+
+/// Creates a single-select dropdown whose trigger displays the `selected` option,
+/// or a muted `placeholder` when no option is selected.
+///
+/// Use [`select`] when an option is always selected.
+pub fn select_maybe<'a, T, Label, Message, Renderer>(
+    selected: Option<impl Borrow<T>>,
+    placeholder: impl IntoFragment<'a>,
+    options: impl IntoIterator<Item = T>,
+    label: impl Fn(&T) -> Label,
+    on_select: impl Fn(T) -> Message,
+) -> Dropdown<'a, Message, Renderer>
+where
+    T: PartialEq,
+    Label: IntoFragment<'a>,
+    Message: Clone + 'a,
+    Renderer: text::Renderer + svg::Renderer + 'a,
+{
+    let selected = selected.as_ref().map(Borrow::borrow);
+    let (content, is_placeholder) = match selected {
+        Some(selected) => (label(selected).into_fragment(), false),
+        None => (placeholder.into_fragment(), true),
+    };
+    let trigger = trigger::build(content, is_placeholder);
     let items = options.into_iter().map(|option| {
-        let is_selected = &option == selected;
+        let is_selected = selected.is_some_and(|selected| &option == selected);
         item(label(&option).into_fragment(), on_select(option)).selected(is_selected)
     });
 

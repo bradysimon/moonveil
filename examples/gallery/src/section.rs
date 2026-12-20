@@ -31,7 +31,7 @@ impl Section {
             Self::Actions => "Actions",
             Self::Indicators => "Badges & progress",
             Self::Selection => "Controls & selection",
-            Self::Fields => "Fields & editor",
+            Self::Fields => "Fields",
             Self::Choice => "Choice & scrolling",
             Self::Surfaces => "Surfaces & type",
             Self::Overlays => "Overlays & menus",

@@ -1,7 +1,7 @@
 use crate::message::Message;
 use crate::section::Section;
 use crate::sections;
-use crate::shared::{DrawerKind, Environment, Field, PreviewTab, Rounding, ThemeChoice};
+use crate::shared::{DrawerKind, Environment, Field, PreviewTab, Region, Rounding, ThemeChoice};
 use crate::ui;
 use iced::Length::Fill;
 use moonveil::widget::text::{self, TextExt as _, text};
@@ -10,6 +10,11 @@ use moonveil::widget::{
     text_editor, toggle,
 };
 use moonveil::{Theme, Widget, spacing};
+
+const INITIAL_REQUEST_NAME: &str = "Production deploy";
+const INITIAL_ENDPOINT: &str = "ftp://invalid.example";
+const INITIAL_CODE_VALUE: &str = "LOG_LEVEL=debug";
+const INITIAL_REQUEST_ENVIRONMENT: Environment = Environment::Staging;
 
 pub(super) struct Gallery {
     pub(super) theme: Theme,
@@ -31,7 +36,9 @@ pub(super) struct Gallery {
     pub(super) search_query: String,
     pub(super) endpoint: String,
     pub(super) code_value: String,
-    pub(super) notes: text_editor::Content,
+    pub(super) request_environment: Environment,
+    pub(super) region: Option<Region>,
+    pub(super) fallback_region: Option<Region>,
     pub(super) markdown_source: text_editor::Content,
     pub(super) markdown: markdown::Content,
     pub(super) snackbars: snackbar::State<Message>,
@@ -58,13 +65,13 @@ impl Gallery {
             release_notes_open: false,
             zoom: 100.0,
             alert_threshold: 80.0,
-            request_name: String::from("Production deploy"),
+            request_name: String::from(INITIAL_REQUEST_NAME),
             search_query: String::new(),
-            endpoint: String::from("ftp://invalid.example"),
-            code_value: String::from("MOONVEIL_LOG=debug"),
-            notes: text_editor::Content::with_text(
-                "- Improved deployment previews\n- Added environment filters\n- Fixed alert threshold display",
-            ),
+            endpoint: String::from(INITIAL_ENDPOINT),
+            code_value: String::from(INITIAL_CODE_VALUE),
+            request_environment: INITIAL_REQUEST_ENVIRONMENT,
+            region: None,
+            fallback_region: None,
             markdown_source: text_editor::Content::with_text(sections::markdown::MARKDOWN_SAMPLE),
             markdown: markdown::Content::parse(sections::markdown::MARKDOWN_SAMPLE),
             snackbars: snackbar::State::default(),
@@ -72,6 +79,26 @@ impl Gallery {
             drawer: drawer::State::default(),
             drawer_kind: DrawerKind::Inspector,
         }
+    }
+
+    pub(super) fn has_modified_fields(&self) -> bool {
+        self.request_name != INITIAL_REQUEST_NAME
+            || !self.search_query.is_empty()
+            || self.endpoint != INITIAL_ENDPOINT
+            || self.code_value != INITIAL_CODE_VALUE
+            || self.request_environment != INITIAL_REQUEST_ENVIRONMENT
+            || self.region.is_some()
+            || self.fallback_region.is_some()
+    }
+
+    fn reset_fields(&mut self) {
+        self.request_name = String::from(INITIAL_REQUEST_NAME);
+        self.search_query.clear();
+        self.endpoint = String::from(INITIAL_ENDPOINT);
+        self.code_value = String::from(INITIAL_CODE_VALUE);
+        self.request_environment = INITIAL_REQUEST_ENVIRONMENT;
+        self.region = None;
+        self.fallback_region = None;
     }
 
     pub fn theme(&self) -> Theme {
@@ -128,6 +155,12 @@ impl Gallery {
             Message::IncludePrereleases(value) => gallery.include_prereleases = value,
             Message::AcceptTerms(value) => gallery.accepted_terms = value,
             Message::SelectEnvironment(environment) => gallery.environment = environment,
+            Message::SelectRequestEnvironment(environment) => {
+                gallery.request_environment = environment;
+            }
+            Message::SelectRegion(region) => gallery.region = Some(region),
+            Message::SelectFallbackRegion(region) => gallery.fallback_region = Some(region),
+            Message::ResetFields => gallery.reset_fields(),
             Message::SelectPreviewTab(tab) => gallery.preview_tab = tab,
             Message::AutoRetry(value) => gallery.auto_retry = value,
             Message::IncidentAlerts(value) => gallery.incident_alerts = value,
@@ -140,7 +173,6 @@ impl Gallery {
                 Field::Endpoint => gallery.endpoint = value,
                 Field::CodeValue => gallery.code_value = value,
             },
-            Message::EditNotes(action) => gallery.notes.perform(action),
             Message::EditMarkdown(action) => {
                 let is_edit = action.is_edit();
                 gallery.markdown_source.perform(action);

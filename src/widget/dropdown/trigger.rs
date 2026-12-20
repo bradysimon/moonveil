@@ -23,6 +23,17 @@ where
     Message: 'a,
     Renderer: text::Renderer + svg::Renderer + 'a,
 {
+    build(label, false)
+}
+
+pub(super) fn build<'a, Message, Renderer>(
+    label: impl IntoFragment<'a>,
+    is_placeholder: bool,
+) -> impl iced_core::Widget<Message, Theme, Renderer> + 'a
+where
+    Message: 'a,
+    Renderer: text::Renderer + svg::Renderer + 'a,
+{
     let content = Row::with_children([
         widget::text::text(label)
             .wrapping(text::Wrapping::None)
@@ -38,15 +49,21 @@ where
     .align_y(Alignment::Center)
     .spacing(spacing::SM);
 
-    Trigger { inner: content }
+    Trigger {
+        inner: content,
+        is_placeholder,
+    }
 }
 
 /// Wraps a trigger row whose label uses `Length::Fill`, reporting `Length::Shrink`
 /// width so an unsized [`Dropdown`](super::Dropdown) hugs its content while a
-/// fixed- or fill-width [`Dropdown`](super::Dropdown) expands the label and pins
+/// fixed or fill width [`Dropdown`](super::Dropdown) expands the label and pins
 /// the trailing chevron to the right edge.
 struct Trigger<W> {
     inner: W,
+    /// Whether the label is a placeholder rather than a selected value.
+    /// Placeholders get a different text color.
+    is_placeholder: bool,
 }
 
 impl<W> iced_core::widget::Meta for Trigger<W>
@@ -128,6 +145,18 @@ where
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
+        let placeholder_style;
+        let style = if self.is_placeholder
+            && style.text_color != iced_core::Color::from(theme.colors().content.disabled)
+        {
+            placeholder_style = renderer::Style {
+                text_color: theme.colors().content.muted.into(),
+            };
+            &placeholder_style
+        } else {
+            style
+        };
+
         self.inner
             .draw(tree, renderer, theme, style, layout, cursor, viewport);
     }

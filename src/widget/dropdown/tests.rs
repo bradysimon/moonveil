@@ -657,6 +657,336 @@ fn diff_refreshes_cached_metrics_when_items_change_while_open() {
     assert!(!state.metrics_dirty);
 }
 
+fn typeahead_items() -> Vec<Item<'static, Message>> {
+    vec![
+        section("Recent"),
+        item("Apple", Message::One),
+        item("Rebuild", Message::Two).disabled(true),
+        separator(),
+        item("Review", Message::One),
+        item("Rename", Message::Two),
+        item("Reset", Message::Three),
+        item("Save", Message::One),
+        item("Save As", Message::Two),
+    ]
+}
+
+fn opened_state(items: &[Item<'_, Message>]) -> State {
+    let mut state = State::new();
+    state.open(items);
+    state.metrics.rebuild(items);
+    state.metrics_dirty = false;
+    state
+}
+
+fn char_key(text: &str, modifiers: keyboard::Modifiers) -> Event {
+    Event::Keyboard(keyboard::Event::KeyPressed {
+        key: keyboard::Key::Character(text.into()),
+        modified_key: keyboard::Key::Character(text.into()),
+        physical_key: keyboard::key::Physical::Unidentified(
+            keyboard::key::NativeCode::Unidentified,
+        ),
+        location: keyboard::Location::Standard,
+        modifiers,
+        text: Some(text.into()),
+        repeat: false,
+    })
+}
+
+fn space_key(modifiers: keyboard::Modifiers) -> Event {
+    Event::Keyboard(keyboard::Event::KeyPressed {
+        key: keyboard::Key::Named(key::Named::Space),
+        modified_key: keyboard::Key::Named(key::Named::Space),
+        physical_key: keyboard::key::Physical::Code(key::Code::Space),
+        location: keyboard::Location::Standard,
+        modifiers,
+        text: Some(" ".into()),
+        repeat: false,
+    })
+}
+
+fn send_key(
+    state: &mut State,
+    items: &[Item<'_, Message>],
+    event: &Event,
+    now: Instant,
+    max_height: f32,
+) -> Vec<Message> {
+    let class = <Theme as menu::Catalog>::default();
+    let mut overlay = DropdownOverlay {
+        state,
+        items,
+        menu_width: MenuWidth::Fixed(TEST_WIDTH),
+        max_height,
+        offset: 4.0,
+        trigger: trigger(120.0),
+        on_close: None,
+        class: &class,
+        window: VIEWPORT,
+    };
+    let mut bus = iced_core::shell::Bus::default();
+    let mut shell = Shell::new(&window::Headless, iced_core::shell::Waker::noop(), &mut bus);
+    overlay.handle_event_at(event, mouse::Cursor::Unavailable, &mut shell, now);
+    bus.drain().map(|(message, _)| message).collect()
+}
+
+#[test]
+fn typeahead_jumps_to_first_matching_prefix() {
+    let items = typeahead_items();
+    let mut state = opened_state(&items);
+    let t0 = Instant::now();
+
+    assert!(state.typeahead(&items, "r", t0));
+    assert_eq!(state.active_index, Some(4));
+}
+
+#[test]
+fn typeahead_refines_match_as_more_characters_are_typed() {
+    let items = typeahead_items();
+    let mut state = opened_state(&items);
+    let t0 = Instant::now();
+
+    state.typeahead(&items, "r", t0);
+    assert_eq!(state.active_index, Some(4));
+
+    state.typeahead(
+        &items,
+        "e",
+        t0 + iced_core::time::Duration::from_millis(100),
+    );
+    assert_eq!(state.active_index, Some(4));
+
+    state.typeahead(
+        &items,
+        "n",
+        t0 + iced_core::time::Duration::from_millis(200),
+    );
+    assert_eq!(state.active_index, Some(5));
+}
+
+#[test]
+fn typeahead_is_case_insensitive() {
+    let items = typeahead_items();
+    let mut state = opened_state(&items);
+    let t0 = Instant::now();
+
+    state.typeahead(&items, "R", t0);
+    state.typeahead(&items, "E", t0);
+    state.typeahead(&items, "N", t0);
+    assert_eq!(state.active_index, Some(5));
+}
+
+#[test]
+fn typeahead_resets_after_timeout() {
+    let items = typeahead_items();
+    let mut state = opened_state(&items);
+    let t0 = Instant::now();
+
+    state.typeahead(&items, "r", t0);
+    assert_eq!(state.active_index, Some(4));
+
+    let after_timeout = t0 + typeahead::DEFAULT_TIMEOUT + iced_core::time::Duration::from_millis(1);
+    state.typeahead(&items, "s", after_timeout);
+    assert_eq!(state.active_index, Some(7));
+}
+
+#[test]
+fn typeahead_cycles_through_items_on_repeated_character() {
+    let items = typeahead_items();
+    let mut state = opened_state(&items);
+    let t0 = Instant::now();
+
+    state.typeahead(&items, "r", t0);
+    assert_eq!(state.active_index, Some(4));
+    state.typeahead(&items, "r", t0);
+    assert_eq!(state.active_index, Some(5));
+    state.typeahead(&items, "r", t0);
+    assert_eq!(state.active_index, Some(6));
+    state.typeahead(&items, "r", t0);
+    assert_eq!(state.active_index, Some(4));
+}
+
+#[test]
+fn typeahead_prefers_repeated_character_prefix_before_cycling() {
+    let items = vec![
+        item("Review", Message::One),
+        item("Rrule", Message::Two),
+        item("Rename", Message::Three),
+    ];
+    let mut state = opened_state(&items);
+    let t0 = Instant::now();
+
+    state.typeahead(&items, "r", t0);
+    assert_eq!(state.active_index, Some(0));
+    state.typeahead(&items, "r", t0);
+    assert_eq!(state.active_index, Some(1));
+}
+
+#[test]
+fn typeahead_skips_sections_separators_and_disabled_items() {
+    let items = typeahead_items();
+    let mut state = opened_state(&items);
+    let t0 = Instant::now();
+
+    state.typeahead(&items, "r", t0);
+    state.typeahead(&items, "e", t0);
+    assert!(!state.typeahead(&items, "b", t0));
+    assert_eq!(state.active_index, Some(4));
+}
+
+#[test]
+fn typeahead_is_prefix_only_and_keeps_selection_on_miss() {
+    let items = typeahead_items();
+    let mut state = opened_state(&items);
+    let t0 = Instant::now();
+
+    assert!(!state.typeahead(&items, "v", t0));
+    assert_eq!(state.active_index, Some(1));
+}
+
+#[test]
+fn typeahead_space_extends_active_query() {
+    let items = typeahead_items();
+    let mut state = opened_state(&items);
+    let t0 = Instant::now();
+
+    for ch in ["s", "a", "v", "e"] {
+        let messages = send_key(
+            &mut state,
+            &items,
+            &char_key(ch, keyboard::Modifiers::empty()),
+            t0,
+            MAX_HEIGHT,
+        );
+        assert!(messages.is_empty());
+    }
+    assert_eq!(state.active_index, Some(7));
+
+    let messages = send_key(
+        &mut state,
+        &items,
+        &space_key(keyboard::Modifiers::empty()),
+        t0,
+        MAX_HEIGHT,
+    );
+    assert!(messages.is_empty());
+    assert!(state.is_open);
+    assert_eq!(state.active_index, Some(8));
+}
+
+#[test]
+fn space_confirms_active_item_when_typeahead_is_idle() {
+    let items = typeahead_items();
+    let mut state = opened_state(&items);
+    let t0 = Instant::now();
+
+    let messages = send_key(
+        &mut state,
+        &items,
+        &space_key(keyboard::Modifiers::empty()),
+        t0,
+        MAX_HEIGHT,
+    );
+    assert_eq!(messages, vec![Message::One]);
+    assert!(!state.is_open);
+}
+
+#[test]
+fn space_confirms_after_typeahead_timeout() {
+    let items = typeahead_items();
+    let mut state = opened_state(&items);
+    let t0 = Instant::now();
+
+    for ch in ["r", "e", "n"] {
+        send_key(
+            &mut state,
+            &items,
+            &char_key(ch, keyboard::Modifiers::empty()),
+            t0,
+            MAX_HEIGHT,
+        );
+    }
+    assert_eq!(state.active_index, Some(5));
+
+    let after_timeout = t0 + typeahead::DEFAULT_TIMEOUT + iced_core::time::Duration::from_millis(1);
+    let messages = send_key(
+        &mut state,
+        &items,
+        &space_key(keyboard::Modifiers::empty()),
+        after_timeout,
+        MAX_HEIGHT,
+    );
+    assert_eq!(messages, vec![Message::Two]);
+    assert!(!state.is_open);
+}
+
+#[test]
+fn typeahead_ignores_disallowed_modifiers() {
+    let items = typeahead_items();
+    let mut state = opened_state(&items);
+    let t0 = Instant::now();
+
+    for modifiers in [
+        keyboard::Modifiers::CTRL,
+        keyboard::Modifiers::ALT,
+        keyboard::Modifiers::LOGO,
+    ] {
+        send_key(
+            &mut state,
+            &items,
+            &char_key("r", modifiers),
+            t0,
+            MAX_HEIGHT,
+        );
+        assert_eq!(state.active_index, Some(1));
+    }
+
+    send_key(
+        &mut state,
+        &items,
+        &char_key("R", keyboard::Modifiers::SHIFT),
+        t0,
+        MAX_HEIGHT,
+    );
+    assert_eq!(state.active_index, Some(4));
+}
+
+#[test]
+fn typeahead_scrolls_matched_item_into_view() {
+    let mut items: Vec<Item<'static, Message>> = (0..19)
+        .map(|index| item(format!("Item {index}"), Message::One))
+        .collect();
+    items.push(item("Zebra", Message::Two));
+    let mut state = opened_state(&items);
+    let t0 = Instant::now();
+
+    send_key(
+        &mut state,
+        &items,
+        &char_key("z", keyboard::Modifiers::empty()),
+        t0,
+        100.0,
+    );
+    assert_eq!(state.active_index, Some(19));
+    assert!(state.scroll_offset > 0.0);
+}
+
+#[test]
+fn arrow_navigation_clears_active_typeahead() {
+    let items = typeahead_items();
+    let mut state = opened_state(&items);
+    let t0 = Instant::now();
+
+    state.typeahead(&items, "r", t0);
+    assert_eq!(state.active_index, Some(4));
+
+    state.move_next(&items);
+    assert_eq!(state.active_index, Some(5));
+
+    state.typeahead(&items, "s", t0);
+    assert_eq!(state.active_index, Some(7));
+}
+
 #[test]
 #[ignore]
 fn bench_auto_width_measurement() {

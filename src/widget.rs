@@ -52,6 +52,7 @@ pub mod themer;
 pub mod toggle;
 pub mod tooltip;
 pub mod transition;
+mod typeahead;
 
 // These would ideally be in a separate widget crate but I don't want to set that up right now.
 pub use crate::{column, row};

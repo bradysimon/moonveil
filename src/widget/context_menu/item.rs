@@ -57,6 +57,10 @@ impl<'a, Message> Item<'a, Message> {
         }
     }
 
+    pub(super) fn enabled_title(&self) -> Option<&str> {
+        self.is_enabled().then(|| self.title()).flatten()
+    }
+
     pub(super) fn is_enabled(&self) -> bool {
         match self {
             Self::Action { on_press, .. } => on_press.is_some(),

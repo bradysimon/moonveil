@@ -502,3 +502,263 @@ fn menu_corners_are_concentric_with_control_corners() {
         theme.appearance().radius.sm + MENU_PADDING
     );
 }
+
+fn typeahead_menu() -> Vec<Item<'static, Message>> {
+    vec![
+        item("Apple", Message::One),
+        item("Rebuild", Message::Two).disabled(true),
+        separator(),
+        item("Review", Message::One),
+        item("Rename", Message::Two),
+        submenu(
+            "Share",
+            [
+                item("Copy Link", Message::One),
+                item("Save", Message::Two),
+                item("Save As", Message::Three),
+            ],
+        ),
+        submenu("Secret", [item("Hidden", Message::One)]).disabled(true),
+    ]
+}
+
+fn char_key(text: &str, modifiers: keyboard::Modifiers) -> Event {
+    Event::Keyboard(keyboard::Event::KeyPressed {
+        key: keyboard::Key::Character(text.into()),
+        modified_key: keyboard::Key::Character(text.into()),
+        physical_key: keyboard::key::Physical::Unidentified(
+            keyboard::key::NativeCode::Unidentified,
+        ),
+        location: keyboard::Location::Standard,
+        modifiers,
+        text: Some(text.into()),
+        repeat: false,
+    })
+}
+
+fn space_key(modifiers: keyboard::Modifiers) -> Event {
+    Event::Keyboard(keyboard::Event::KeyPressed {
+        key: keyboard::Key::Named(key::Named::Space),
+        modified_key: keyboard::Key::Named(key::Named::Space),
+        physical_key: keyboard::key::Physical::Code(key::Code::Space),
+        location: keyboard::Location::Standard,
+        modifiers,
+        text: Some(" ".into()),
+        repeat: false,
+    })
+}
+
+fn send_key(
+    state: &mut State,
+    items: &[Item<'_, Message>],
+    event: &Event,
+    now: Instant,
+    max_height: f32,
+) -> Vec<Message> {
+    let class = <Theme as Catalog>::default();
+    let mut overlay = ContextMenuOverlay {
+        state,
+        items,
+        width: DEFAULT_WIDTH,
+        max_height,
+        translation: Vector::ZERO,
+        trigger: Rectangle::with_size(Size::new(800.0, 600.0)),
+        class: &class,
+        window: Size::new(800.0, 600.0),
+    };
+    let mut bus = iced_core::shell::Bus::default();
+    let mut shell = Shell::new(&window::Headless, iced_core::shell::Waker::noop(), &mut bus);
+    overlay.handle_event_at(event, mouse::Cursor::Unavailable, &mut shell, now);
+    bus.drain().map(|(message, _)| message).collect()
+}
+
+#[test]
+fn typeahead_refines_root_action_selection() {
+    let items = typeahead_menu();
+    let mut state = opened(&items, Point::new(10.0, 10.0));
+    let t0 = Instant::now();
+
+    assert!(state.typeahead(&items, "r", t0));
+    assert_eq!(state.active_path, vec![3]);
+    assert!(state.typeahead(&items, "e", t0));
+    assert_eq!(state.active_path, vec![3]);
+    assert!(state.typeahead(&items, "n", t0));
+    assert_eq!(state.active_path, vec![4]);
+}
+
+#[test]
+fn typeahead_matches_enabled_submenu_without_auto_entering() {
+    let items = typeahead_menu();
+    let mut state = opened(&items, Point::new(10.0, 10.0));
+    let t0 = Instant::now();
+
+    assert!(state.typeahead(&items, "s", t0));
+    assert_eq!(state.active_path, vec![5]);
+    assert!(!state.typeahead(&items, "e", t0));
+    assert_eq!(state.active_path, vec![5]);
+}
+
+#[test]
+fn typeahead_searches_only_active_submenu() {
+    let items = typeahead_menu();
+    let mut state = opened(&items, Point::new(10.0, 10.0));
+    let t0 = Instant::now();
+    state.active_path = vec![5];
+    state.enter_submenu(&items);
+
+    assert!(!state.typeahead(&items, "r", t0));
+    assert_eq!(state.active_path, vec![5, 0]);
+
+    let after = t0 + typeahead::DEFAULT_TIMEOUT + iced_core::time::Duration::from_millis(1);
+    assert!(state.typeahead(&items, "s", after));
+    assert_eq!(state.active_path, vec![5, 1]);
+}
+
+#[test]
+fn entering_and_leaving_submenu_clears_typeahead() {
+    let items = typeahead_menu();
+    let mut state = opened(&items, Point::new(10.0, 10.0));
+    let t0 = Instant::now();
+
+    state.typeahead(&items, "s", t0);
+    assert_eq!(state.active_path, vec![5]);
+
+    state.enter_submenu(&items);
+    assert!(state.typeahead(&items, "s", t0));
+    assert_eq!(state.active_path, vec![5, 1]);
+
+    state.leave_submenu();
+    assert!(state.typeahead(&items, "a", t0));
+    assert_eq!(state.active_path, vec![0]);
+}
+
+#[test]
+fn typeahead_recovers_when_active_path_is_empty() {
+    let items = typeahead_menu();
+    let mut state = opened(&items, Point::new(10.0, 10.0));
+    state.active_path.clear();
+
+    assert!(state.typeahead(&items, "r", Instant::now()));
+    assert_eq!(state.active_path, vec![3]);
+}
+
+#[test]
+fn typeahead_space_extends_active_query_in_submenu() {
+    let items = typeahead_menu();
+    let mut state = opened(&items, Point::new(10.0, 10.0));
+    let t0 = Instant::now();
+    state.active_path = vec![5, 0];
+
+    for ch in ["s", "a", "v", "e"] {
+        let messages = send_key(
+            &mut state,
+            &items,
+            &char_key(ch, keyboard::Modifiers::empty()),
+            t0,
+            MAX_HEIGHT,
+        );
+        assert!(messages.is_empty());
+    }
+    assert_eq!(state.active_path, vec![5, 1]);
+
+    let messages = send_key(
+        &mut state,
+        &items,
+        &space_key(keyboard::Modifiers::empty()),
+        t0,
+        MAX_HEIGHT,
+    );
+    assert!(messages.is_empty());
+    assert!(state.is_open());
+    assert_eq!(state.active_path, vec![5, 2]);
+}
+
+#[test]
+fn space_confirms_action_when_typeahead_is_idle() {
+    let items = typeahead_menu();
+    let mut state = opened(&items, Point::new(10.0, 10.0));
+    let t0 = Instant::now();
+
+    let messages = send_key(
+        &mut state,
+        &items,
+        &space_key(keyboard::Modifiers::empty()),
+        t0,
+        MAX_HEIGHT,
+    );
+    assert_eq!(messages, vec![Message::One]);
+    assert!(!state.is_open());
+}
+
+#[test]
+fn shortcuts_take_precedence_over_typeahead() {
+    let items = vec![
+        item("Apple", Message::One),
+        item("Review", Message::Two).shortcut(Shortcut::new(
+            keyboard::Modifiers::empty(),
+            Key::Character('r'),
+        )),
+    ];
+    let mut state = opened(&items, Point::new(10.0, 10.0));
+    let t0 = Instant::now();
+
+    let messages = send_key(
+        &mut state,
+        &items,
+        &char_key("r", keyboard::Modifiers::empty()),
+        t0,
+        MAX_HEIGHT,
+    );
+    assert_eq!(messages, vec![Message::Two]);
+    assert!(!state.is_open());
+}
+
+#[test]
+fn typeahead_ignores_disallowed_modifiers() {
+    let items = typeahead_menu();
+    let mut state = opened(&items, Point::new(10.0, 10.0));
+    let t0 = Instant::now();
+
+    for modifiers in [
+        keyboard::Modifiers::CTRL,
+        keyboard::Modifiers::ALT,
+        keyboard::Modifiers::LOGO,
+    ] {
+        send_key(
+            &mut state,
+            &items,
+            &char_key("r", modifiers),
+            t0,
+            MAX_HEIGHT,
+        );
+        assert_eq!(state.active_path, vec![0]);
+    }
+
+    send_key(
+        &mut state,
+        &items,
+        &char_key("R", keyboard::Modifiers::SHIFT),
+        t0,
+        MAX_HEIGHT,
+    );
+    assert_eq!(state.active_path, vec![3]);
+}
+
+#[test]
+fn typeahead_scrolls_matched_submenu_item_into_view() {
+    let mut children = numbered(19);
+    children.push(item("Zebra", Message::Two));
+    let items = vec![submenu("More", children)];
+    let mut state = opened(&items, Point::new(10.0, 10.0));
+    state.active_path = vec![0, 0];
+
+    send_key(
+        &mut state,
+        &items,
+        &char_key("z", keyboard::Modifiers::empty()),
+        Instant::now(),
+        100.0,
+    );
+    assert_eq!(state.active_path, vec![0, 19]);
+    assert!(state.scroll_offsets.get(1).copied().unwrap_or(0.0) > 0.0);
+}

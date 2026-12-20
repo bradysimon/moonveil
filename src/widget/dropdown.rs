@@ -8,6 +8,7 @@ mod tests;
 
 use std::borrow::Cow;
 
+use super::typeahead::{self, Typeahead};
 use crate::{
     Element, Radii, Theme, icon,
     token::{Interaction, Surface},
@@ -22,6 +23,7 @@ use iced_core::{
     renderer::{self, Quad},
     svg,
     text::{self, Text},
+    time::Instant,
     touch,
     widget::{Operation, Tree, tree},
     window,
@@ -237,6 +239,7 @@ struct State {
     /// Cached cumulative item offsets and row flags for the open menu.
     metrics: menu::Metrics,
     metrics_dirty: bool,
+    typeahead: Typeahead,
 }
 #[derive(Debug, Clone, Copy)]
 struct ScrollDrag {
@@ -252,8 +255,10 @@ impl State {
             needs_initial_scroll: false,
             metrics: menu::Metrics::default(),
             metrics_dirty: true,
+            typeahead: Typeahead::default(),
         }
     }
+
     fn open<Message, Font>(&mut self, items: &[Item<'_, Message, Font>]) {
         self.is_open = true;
         self.active_index = item::selected_index(items)
@@ -263,7 +268,9 @@ impl State {
         self.scroll_drag = None;
         self.needs_initial_scroll = true;
         self.metrics_dirty = true;
+        self.typeahead.clear();
     }
+
     fn close(&mut self) {
         self.is_open = false;
         self.active_index = None;
@@ -272,10 +279,13 @@ impl State {
         self.needs_initial_scroll = false;
         self.metrics.clear();
         self.metrics_dirty = true;
+        self.typeahead.clear();
     }
+
     fn invalidate_metrics(&mut self) {
         self.metrics_dirty = true;
     }
+
     fn sync_metrics<Message, Renderer: text::Renderer>(
         &mut self,
         items: &[Item<'_, Message>],
@@ -296,17 +306,37 @@ impl State {
             self.active_index = None;
         }
     }
+
     fn move_next<Message, Font>(&mut self, items: &[Item<'_, Message, Font>]) {
+        self.typeahead.clear();
         self.active_index = self
             .active_index
             .and_then(|index| item::next_navigable_index(items, index, 1))
             .or_else(|| item::first_navigable_index(items));
     }
+
     fn move_previous<Message, Font>(&mut self, items: &[Item<'_, Message, Font>]) {
+        self.typeahead.clear();
         self.active_index = self
             .active_index
             .and_then(|index| item::next_navigable_index(items, index, -1))
             .or_else(|| item::last_navigable_index(items));
+    }
+
+    fn typeahead<Message, Font>(
+        &mut self,
+        items: &[Item<'_, Message, Font>],
+        input: &str,
+        now: Instant,
+    ) -> bool {
+        let Some(index) =
+            self.typeahead
+                .push(items, self.active_index, input, now, Item::enabled_title)
+        else {
+            return false;
+        };
+        self.active_index = Some(index);
+        true
     }
 }
 
@@ -580,6 +610,16 @@ impl<Message: Clone> DropdownOverlay<'_, '_, Message> {
         cursor: mouse::Cursor,
         shell: &mut Shell<'_, Message>,
     ) {
+        self.handle_event_at(event, cursor, shell, Instant::now());
+    }
+
+    fn handle_event_at(
+        &mut self,
+        event: &Event,
+        cursor: mouse::Cursor,
+        shell: &mut Shell<'_, Message>,
+        now: Instant,
+    ) {
         let menu = self.menu();
         let position = cursor.land().position();
         match event {
@@ -604,6 +644,7 @@ impl<Message: Clone> DropdownOverlay<'_, '_, Message> {
                     };
                     if next != self.state.active_index {
                         self.state.active_index = next;
+                        self.state.typeahead.clear();
                         shell.request_redraw();
                     }
                     if hit != Hit::Outside {
@@ -643,6 +684,7 @@ impl<Message: Clone> DropdownOverlay<'_, '_, Message> {
                         Hit::Row(index) => {
                             self.state.active_index =
                                 self.items[index].is_enabled().then_some(index);
+                            self.state.typeahead.clear();
                             if let Some(message) = self.items[index].message() {
                                 shell.publish(message.clone());
                                 close(self.state, self.on_close, shell);
@@ -652,6 +694,7 @@ impl<Message: Clone> DropdownOverlay<'_, '_, Message> {
                         }
                         Hit::Chrome => {
                             self.state.active_index = None;
+                            self.state.typeahead.clear();
                             shell.capture_event();
                             shell.request_redraw();
                         }
@@ -663,7 +706,12 @@ impl<Message: Clone> DropdownOverlay<'_, '_, Message> {
                     }
                 }
             }
-            Event::Keyboard(keyboard::Event::KeyPressed { key, .. }) => match key.as_ref() {
+            Event::Keyboard(keyboard::Event::KeyPressed {
+                key,
+                modifiers,
+                text,
+                ..
+            }) => match key.as_ref() {
                 keyboard::Key::Named(key::Named::Escape) => {
                     close(self.state, self.on_close, shell);
                     shell.capture_event();
@@ -682,19 +730,20 @@ impl<Message: Clone> DropdownOverlay<'_, '_, Message> {
                     shell.request_redraw();
                 }
                 keyboard::Key::Named(key::Named::Home) => {
+                    self.state.typeahead.clear();
                     self.state.active_index = item::first_navigable_index(self.items);
                     ensure_active_visible(self.state, &menu);
                     shell.capture_event();
                     shell.request_redraw();
                 }
                 keyboard::Key::Named(key::Named::End) => {
+                    self.state.typeahead.clear();
                     self.state.active_index = item::last_navigable_index(self.items);
                     ensure_active_visible(self.state, &menu);
                     shell.capture_event();
                     shell.request_redraw();
                 }
-                keyboard::Key::Named(key::Named::Enter)
-                | keyboard::Key::Named(key::Named::Space) => {
+                keyboard::Key::Named(key::Named::Enter) => {
                     if let Some(index) = self.state.active_index
                         && let Some(message) = self.items[index].message()
                     {
@@ -704,7 +753,35 @@ impl<Message: Clone> DropdownOverlay<'_, '_, Message> {
                     }
                     shell.capture_event();
                 }
-                _ => {}
+                keyboard::Key::Named(key::Named::Space)
+                    if typeahead::allows_modifiers(*modifiers) =>
+                {
+                    if self.state.typeahead.is_active(now) {
+                        if self.state.typeahead(self.items, " ", now) {
+                            ensure_active_visible(self.state, &menu);
+                            shell.request_redraw();
+                        }
+                    } else if let Some(index) = self.state.active_index
+                        && let Some(message) = self.items[index].message()
+                    {
+                        shell.publish(message.clone());
+                        close(self.state, self.on_close, shell);
+                        shell.request_redraw();
+                    }
+                    shell.capture_event();
+                }
+                _ => {
+                    if typeahead::allows_modifiers(*modifiers)
+                        && let Some(text) = text.as_deref()
+                        && typeahead::is_printable(text)
+                    {
+                        if self.state.typeahead(self.items, text, now) {
+                            ensure_active_visible(self.state, &menu);
+                            shell.request_redraw();
+                        }
+                        shell.capture_event();
+                    }
+                }
             },
             _ => {}
         }

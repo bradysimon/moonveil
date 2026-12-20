@@ -80,6 +80,17 @@ impl<Message, Font> Item<'_, Message, Font> {
         }
     }
 
+    pub(super) fn enabled_title(&self) -> Option<&str> {
+        match self {
+            Self::Action {
+                title,
+                on_press: Some(_),
+                ..
+            } => Some(title.as_ref()),
+            _ => None,
+        }
+    }
+
     pub(super) fn has_leading(&self) -> bool {
         matches!(
             self,

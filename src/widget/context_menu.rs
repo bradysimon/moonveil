@@ -9,6 +9,7 @@ mod tests;
 
 use std::borrow::Cow;
 
+use super::typeahead::{self, Typeahead};
 use crate::{
     Element, Radii, Theme, icon,
     token::{Interaction, Surface},
@@ -152,6 +153,7 @@ struct State {
     pending_safety_hover: Option<PendingSafetyHover>,
     /// Recent cursor positions in overlay coordinates, oldest first.
     pointer_trail: Vec<Point>,
+    typeahead: Typeahead,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -186,6 +188,7 @@ impl State {
         self.scroll_drag = None;
         self.pending_safety_hover = None;
         self.pointer_trail.clear();
+        self.typeahead.clear();
     }
 
     fn close(&mut self) {
@@ -197,11 +200,13 @@ impl State {
     }
 
     fn move_next<Message>(&mut self, items: &[Item<'_, Message>]) {
+        self.typeahead.clear();
         item::move_active(items, &mut self.active_path, 1);
         self.pending_safety_hover = None;
     }
 
     fn move_previous<Message>(&mut self, items: &[Item<'_, Message>]) {
+        self.typeahead.clear();
         item::move_active(items, &mut self.active_path, -1);
         self.pending_safety_hover = None;
     }
@@ -216,6 +221,7 @@ impl State {
         if let Some(index) = item::first_navigable_index(children) {
             self.active_path.push(index);
             self.pending_safety_hover = None;
+            self.typeahead.clear();
         }
     }
 
@@ -223,12 +229,45 @@ impl State {
         if self.active_path.len() > 1 {
             self.active_path.pop();
             self.pending_safety_hover = None;
+            self.typeahead.clear();
         }
     }
 
     fn set_hover_path(&mut self, path: Vec<usize>) {
         self.active_path = path;
         self.pending_safety_hover = None;
+        self.typeahead.clear();
+    }
+
+    fn typeahead<Message>(
+        &mut self,
+        items: &[Item<'_, Message>],
+        input: &str,
+        now: Instant,
+    ) -> bool {
+        let (current_items, current_index) = match item::active_level(items, &self.active_path) {
+            Some((current_items, current_index)) => (current_items, Some(current_index)),
+            None if self.active_path.is_empty() => (items, None),
+            None => return false,
+        };
+
+        let Some(index) = self.typeahead.push(
+            current_items,
+            current_index,
+            input,
+            now,
+            Item::enabled_title,
+        ) else {
+            return false;
+        };
+
+        if let Some(last) = self.active_path.last_mut() {
+            *last = index;
+        } else {
+            self.active_path.push(index);
+        }
+        self.pending_safety_hover = None;
+        true
     }
 
     /// Records a cursor position and returns the oldest one in the trail, if any.
@@ -270,6 +309,7 @@ impl State {
 
         if let Some(pending) = self.pending_safety_hover.take() {
             self.active_path = pending.path;
+            self.typeahead.clear();
         }
         SafetyHoverAdvance::Activated
     }
@@ -478,6 +518,16 @@ impl<Message: Clone> ContextMenuOverlay<'_, '_, Message> {
         cursor: mouse::Cursor,
         shell: &mut Shell<'_, Message>,
     ) {
+        self.handle_event_at(event, cursor, shell, Instant::now());
+    }
+
+    fn handle_event_at(
+        &mut self,
+        event: &Event,
+        cursor: mouse::Cursor,
+        shell: &mut Shell<'_, Message>,
+        now: Instant,
+    ) {
         let metrics = self.metrics(self.viewport());
         let menus = menu::stack_mut(self.items, self.state, &metrics);
         let position = cursor.land().position();
@@ -592,7 +642,12 @@ impl<Message: Clone> ContextMenuOverlay<'_, '_, Message> {
 
                 shell.capture_event();
             }
-            Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. }) => {
+            Event::Keyboard(keyboard::Event::KeyPressed {
+                key,
+                modifiers,
+                text,
+                ..
+            }) => {
                 if let Some(message) = item::shortcut_message(self.items, key, *modifiers) {
                     shell.publish(message.clone());
                     self.state.close();
@@ -616,7 +671,7 @@ impl<Message: Clone> ContextMenuOverlay<'_, '_, Message> {
                         menu::ensure_active_visible(self.items, self.state, &metrics);
                     }
                     keyboard::Key::Named(key::Named::ArrowLeft) => self.state.leave_submenu(),
-                    keyboard::Key::Named(key::Named::Enter | key::Named::Space) => {
+                    keyboard::Key::Named(key::Named::Enter) => {
                         if let Some(message) =
                             item::active_message(self.items, &self.state.active_path)
                         {
@@ -627,7 +682,40 @@ impl<Message: Clone> ContextMenuOverlay<'_, '_, Message> {
                             menu::ensure_active_visible(self.items, self.state, &metrics);
                         }
                     }
-                    _ => return,
+                    keyboard::Key::Named(key::Named::Space)
+                        if typeahead::allows_modifiers(*modifiers) =>
+                    {
+                        if self.state.typeahead.is_active(now) {
+                            if self.state.typeahead(self.items, " ", now) {
+                                menu::ensure_active_visible(self.items, self.state, &metrics);
+                                shell.request_redraw();
+                            }
+                            shell.capture_event();
+                            return;
+                        }
+                        if let Some(message) =
+                            item::active_message(self.items, &self.state.active_path)
+                        {
+                            shell.publish(message.clone());
+                            self.state.close();
+                        } else {
+                            self.state.enter_submenu(self.items);
+                            menu::ensure_active_visible(self.items, self.state, &metrics);
+                        }
+                    }
+                    _ => {
+                        if typeahead::allows_modifiers(*modifiers)
+                            && let Some(text) = text.as_deref()
+                            && typeahead::is_printable(text)
+                        {
+                            if self.state.typeahead(self.items, text, now) {
+                                menu::ensure_active_visible(self.items, self.state, &metrics);
+                                shell.request_redraw();
+                            }
+                            shell.capture_event();
+                        }
+                        return;
+                    }
                 }
 
                 shell.capture_event();

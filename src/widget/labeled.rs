@@ -14,6 +14,8 @@ use crate::{
 use iced_core::Widget as _;
 use iced_core::{Alignment, Length};
 
+const SUPPORTING_TEXT_SIZE: text::Size = text::Size::Label;
+
 /// Supporting text that may be absent, such as a conditional validation message.
 pub trait IntoMessage<'a> {
     /// Converts into the text to display, if any.
@@ -177,7 +179,7 @@ where
             Some(text) => Some(text.boxed()),
             None => self.reserve_message.then(|| {
                 Space::new()
-                    .height(LineHeight::default().to_absolute(text::Size::Label.sm()))
+                    .height(LineHeight::default().to_absolute(SUPPORTING_TEXT_SIZE))
                     .boxed()
             }),
         };
@@ -192,7 +194,9 @@ where
 }
 
 fn supporting<'a>(content: impl IntoFragment<'a>, variant: Variant) -> Text<'a> {
-    text::text(content).size(text::Size::Label).class(variant)
+    text::text(content)
+        .size(SUPPORTING_TEXT_SIZE)
+        .class(variant)
 }
 
 #[cfg(test)]

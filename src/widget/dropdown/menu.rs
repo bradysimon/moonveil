@@ -1,6 +1,12 @@
+mod metrics;
+mod width;
+
 use std::ops::Range;
 
-use iced_core::{Background, Border, Color, Pixels, Point, Rectangle, Shadow, Size, mouse};
+use iced_core::{Background, Border, Color, Point, Rectangle, Shadow, Size, mouse};
+
+pub(super) use metrics::Metrics;
+pub use width::{Sizing, Width};
 
 use super::{Item, defaults::*};
 use crate::{
@@ -112,106 +118,6 @@ pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     }
 }
 
-/// How a dropdown menu determines its width.
-#[derive(Debug, Default, Clone, Copy, PartialEq)]
-pub enum Width {
-    /// Sizes the menu to at least the default width, growing to match a wider trigger.
-    #[default]
-    Auto,
-    /// Matches the trigger's laid-out width (floored at the minimum menu width).
-    MatchTrigger,
-    /// Uses an explicit width in pixels (floored at the minimum menu width).
-    Fixed(f32),
-}
-
-impl From<Pixels> for Width {
-    fn from(width: Pixels) -> Self {
-        Self::Fixed(width.0)
-    }
-}
-
-impl From<f32> for Width {
-    fn from(width: f32) -> Self {
-        Self::Fixed(width)
-    }
-}
-
-impl From<u32> for Width {
-    fn from(width: u32) -> Self {
-        Self::Fixed(width as f32)
-    }
-}
-
-/// Cached vertical offsets and row feature flags for a dropdown's items.
-#[derive(Debug, Clone, Default)]
-pub(super) struct Metrics {
-    /// Cumulative item y-offsets relative to `menu.bounds.y + MENU_PADDING`.
-    /// When built from `N` items, has length `N + 1` where `offsets[i]` is the
-    /// top of item `i` and `offsets[N]` is the total height of all items.
-    offsets: Vec<f32>,
-    has_selected: bool,
-    has_leading: bool,
-}
-
-impl Metrics {
-    #[cfg(test)]
-    pub(super) fn from_items<Message, Font>(items: &[Item<'_, Message, Font>]) -> Self {
-        let mut metrics = Self::default();
-        metrics.rebuild(items);
-        metrics
-    }
-
-    pub(super) fn rebuild<Message, Font>(&mut self, items: &[Item<'_, Message, Font>]) {
-        self.offsets.clear();
-        self.offsets.reserve(items.len() + 1);
-        self.offsets.push(0.0);
-
-        let mut y = 0.0;
-        let mut has_selected = false;
-        let mut has_leading = false;
-
-        for item in items {
-            y += item_height(item);
-            self.offsets.push(y);
-            has_selected |= item.is_selected();
-            has_leading |= item.has_leading();
-        }
-
-        self.has_selected = has_selected;
-        self.has_leading = has_leading;
-    }
-
-    pub(super) fn clear(&mut self) {
-        self.offsets = Vec::new();
-        self.has_selected = false;
-        self.has_leading = false;
-    }
-
-    pub(super) fn len(&self) -> usize {
-        self.offsets.len().saturating_sub(1)
-    }
-
-    pub(super) fn content_height(&self) -> f32 {
-        MENU_PADDING * 2.0 + self.offsets.last().copied().unwrap_or(0.0)
-    }
-
-    pub(super) fn has_selected(&self) -> bool {
-        self.has_selected
-    }
-
-    pub(super) fn has_leading(&self) -> bool {
-        self.has_leading
-    }
-
-    pub(super) fn item_top(&self, index: usize) -> f32 {
-        self.offsets[index]
-    }
-
-    pub(super) fn item_height(&self, index: usize) -> f32 {
-        self.offsets[index + 1] - self.offsets[index]
-    }
-}
-
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Layout {
     pub bounds: Rectangle,
@@ -237,16 +143,21 @@ pub(super) fn layout(
     offset: f32,
     viewport: Rectangle,
 ) -> Layout {
-    let menu_width = match width {
-        Width::Auto => trigger.width.max(DEFAULT_WIDTH),
-        Width::MatchTrigger => trigger.width,
-        Width::Fixed(width) => width,
-    }
-    .max(MIN_WIDTH);
     let content_height = metrics.content_height();
     let height = content_height
         .min(max_height)
         .min((viewport.height - EDGE_PADDING * 2.0).max(ITEM_HEIGHT));
+    let scrollable = content_height > height;
+    let right_inset = if scrollable {
+        SCROLLBAR_EDGE_PADDING + SCROLLBAR_WIDTH + SCROLLBAR_GAP
+    } else {
+        MENU_PADDING
+    };
+    let content_width = metrics
+        .measured_row_width()
+        .filter(|&row| row > 0.0)
+        .map_or(0.0, |row| row + MENU_PADDING + right_inset);
+    let menu_width = width.resolve(trigger.width, content_width, viewport.width);
     let bounds = place_menu(trigger, Size::new(menu_width, height), viewport, offset);
     Layout {
         bounds,
@@ -315,9 +226,9 @@ pub(super) fn visible_range(metrics: &Metrics, menu: &Layout, viewport: Rectangl
     }
 
     let origin = menu.bounds.y + MENU_PADDING - menu.scroll_offset;
-    let start = metrics.offsets[1..].partition_point(|&bottom| origin + bottom <= viewport.y);
-    let end =
-        metrics.offsets[..len].partition_point(|&top| origin + top < viewport.y + viewport.height);
+    let offsets = metrics.offsets();
+    let start = offsets[1..].partition_point(|&bottom| origin + bottom <= viewport.y);
+    let end = offsets[..len].partition_point(|&top| origin + top < viewport.y + viewport.height);
 
     start.min(end)..end
 }
@@ -412,7 +323,7 @@ pub(super) fn hit_test(metrics: &Metrics, menu: &Layout, position: Point) -> Hit
     }
 
     let origin = menu.bounds.y + MENU_PADDING - menu.scroll_offset;
-    let index = metrics.offsets[1..].partition_point(|&bottom| origin + bottom < position.y);
+    let index = metrics.offsets()[1..].partition_point(|&bottom| origin + bottom < position.y);
 
     for candidate in index..(index + 2).min(len) {
         let bounds = item_bounds(metrics, candidate, menu);

@@ -276,10 +276,21 @@ impl State {
     fn invalidate_metrics(&mut self) {
         self.metrics_dirty = true;
     }
-    fn sync_metrics<Message, Font>(&mut self, items: &[Item<'_, Message, Font>]) {
-        if self.metrics_dirty || self.metrics.len() != items.len() {
+    fn sync_metrics<Message, Renderer: text::Renderer>(
+        &mut self,
+        items: &[Item<'_, Message>],
+        menu_width: MenuWidth,
+        renderer: &Renderer,
+    ) {
+        let rebuilt = self.metrics_dirty || self.metrics.len() != items.len();
+        if rebuilt {
             self.metrics.rebuild(items);
             self.metrics_dirty = false;
+        }
+        if menu_width.measures_content()
+            && (rebuilt || self.metrics.needs_width_measurement(renderer))
+        {
+            self.metrics.sync_measured_width(items, renderer);
         }
         if self.active_index.is_some_and(|index| index >= items.len()) {
             self.active_index = None;
@@ -511,7 +522,7 @@ where
                 window,
             );
         }
-        state.sync_metrics(&self.items);
+        state.sync_metrics(&self.items, self.menu_width, renderer);
         let overlay = DropdownOverlay {
             state,
             items: &self.items,
@@ -852,7 +863,7 @@ fn draw_items<Message, Renderer: text::Renderer + svg::Renderer>(
                 Text {
                     content: title.to_string(),
                     bounds: Size::new(bounds.width - ITEM_HORIZONTAL_PADDING * 2.0, bounds.height),
-                    size: Pixels(11.0),
+                    size: Pixels(SECTION_TEXT_SIZE),
                     line_height: text::LineHeight::Relative(1.2),
                     font,
                     align_x: text::Alignment::Default,
@@ -923,7 +934,7 @@ fn draw_items<Message, Renderer: text::Renderer + svg::Renderer>(
                                 .max(0.0),
                             bounds.height,
                         ),
-                        size: Pixels(13.0),
+                        size: Pixels(ACTION_TEXT_SIZE),
                         line_height: text::LineHeight::Relative(1.2),
                         font,
                         align_x: text::Alignment::Default,

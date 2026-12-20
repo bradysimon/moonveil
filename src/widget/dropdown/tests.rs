@@ -47,9 +47,10 @@ fn disabled_items_have_no_message() {
 #[test]
 fn hit_testing_returns_disabled_rows_without_activating_them() {
     let items = menu();
+    let metrics = Metrics::from_items(&items);
     let trigger = Rectangle::new(Point::new(10.0, 10.0), Size::new(120.0, 30.0));
     let menu = layout(
-        &items,
+        &metrics,
         0.0,
         trigger,
         MenuWidth::Fixed(DEFAULT_WIDTH),
@@ -58,7 +59,7 @@ fn hit_testing_returns_disabled_rows_without_activating_them() {
         Rectangle::with_size(Size::new(800.0, 600.0)),
     );
     assert_eq!(
-        hit_test(&items, &menu, item_bounds(&items, 3, &menu).center()),
+        hit_test(&metrics, &menu, item_bounds(&metrics, 3, &menu).center()),
         Hit::Row(3)
     );
     assert!(!items[3].is_enabled());
@@ -69,9 +70,10 @@ fn hidden_scrolled_rows_do_not_hit_through_padding() {
     let items = (0..8)
         .map(|index| item(format!("Item {index}"), Message::One))
         .collect::<Vec<_>>();
+    let metrics = Metrics::from_items(&items);
     let trigger = Rectangle::new(Point::new(10.0, 10.0), Size::new(120.0, 30.0));
     let menu = layout(
-        &items,
+        &metrics,
         ITEM_HEIGHT,
         trigger,
         MenuWidth::Fixed(DEFAULT_WIDTH),
@@ -83,15 +85,16 @@ fn hidden_scrolled_rows_do_not_hit_through_padding() {
         menu.bounds.x + MENU_PADDING + ITEM_HORIZONTAL_PADDING,
         menu.bounds.y + MENU_PADDING / 2.0,
     );
-    assert_eq!(hit_test(&items, &menu, position), Hit::Chrome);
+    assert_eq!(hit_test(&metrics, &menu, position), Hit::Chrome);
 }
 
 #[test]
 fn menu_flips_above_trigger_near_viewport_bottom() {
     let items = menu();
+    let metrics = Metrics::from_items(&items);
     let trigger = Rectangle::new(Point::new(100.0, 560.0), Size::new(120.0, 30.0));
     let menu = layout(
-        &items,
+        &metrics,
         0.0,
         trigger,
         MenuWidth::Fixed(DEFAULT_WIDTH),
@@ -107,12 +110,13 @@ fn menu_flips_above_trigger_near_viewport_bottom() {
 #[test]
 fn menu_opens_below_when_overlay_has_room_beyond_parent_viewport() {
     let items = menu();
+    let metrics = Metrics::from_items(&items);
     let trigger = Rectangle::new(Point::new(100.0, 400.0), Size::new(120.0, 30.0));
     let parent_viewport = Rectangle::new(Point::new(0.0, 80.0), Size::new(800.0, 400.0));
     let overlay_viewport = Rectangle::with_size(Size::new(800.0, 600.0));
 
     let clipped = layout(
-        &items,
+        &metrics,
         0.0,
         trigger,
         MenuWidth::Fixed(DEFAULT_WIDTH),
@@ -121,7 +125,7 @@ fn menu_opens_below_when_overlay_has_room_beyond_parent_viewport() {
         parent_viewport,
     );
     let menu = layout(
-        &items,
+        &metrics,
         0.0,
         trigger,
         MenuWidth::Fixed(DEFAULT_WIDTH),
@@ -139,9 +143,10 @@ fn scroll_offset_is_clamped_to_content() {
     let items = (0..20)
         .map(|index| item(format!("Item {index}"), Message::One))
         .collect::<Vec<_>>();
+    let metrics = Metrics::from_items(&items);
     let trigger = Rectangle::new(Point::new(10.0, 10.0), Size::new(120.0, 30.0));
     let mut menu = layout(
-        &items,
+        &metrics,
         0.0,
         trigger,
         MenuWidth::Fixed(DEFAULT_WIDTH),
@@ -164,9 +169,10 @@ fn scrollable_rows_leave_a_gap_before_the_scrollbar() {
     let items = (0..20)
         .map(|index| item(format!("Item {index}"), Message::One))
         .collect::<Vec<_>>();
+    let metrics = Metrics::from_items(&items);
     let trigger = Rectangle::new(Point::new(10.0, 10.0), Size::new(120.0, 30.0));
     let menu = layout(
-        &items,
+        &metrics,
         0.0,
         trigger,
         MenuWidth::Fixed(DEFAULT_WIDTH),
@@ -175,7 +181,7 @@ fn scrollable_rows_leave_a_gap_before_the_scrollbar() {
         Rectangle::with_size(Size::new(800.0, 600.0)),
     );
     let track = scrollbar_track_bounds(&menu).expect("scrollbar track");
-    let row = item_bounds(&items, 0, &menu);
+    let row = item_bounds(&metrics, 0, &menu);
 
     assert!(row.x + row.width + SCROLLBAR_GAP <= track.x + f32::EPSILON);
 }
@@ -184,9 +190,10 @@ fn scrollable_rows_leave_a_gap_before_the_scrollbar() {
 #[test]
 fn non_scrollable_rows_use_symmetric_padding() {
     let items = menu();
+    let metrics = Metrics::from_items(&items);
     let trigger = Rectangle::new(Point::new(10.0, 10.0), Size::new(120.0, 30.0));
     let menu = layout(
-        &items,
+        &metrics,
         0.0,
         trigger,
         MenuWidth::Fixed(DEFAULT_WIDTH),
@@ -194,7 +201,7 @@ fn non_scrollable_rows_use_symmetric_padding() {
         4.0,
         Rectangle::with_size(Size::new(800.0, 600.0)),
     );
-    let row = item_bounds(&items, 1, &menu);
+    let row = item_bounds(&metrics, 1, &menu);
 
     assert_eq!(row.x - menu.bounds.x, MENU_PADDING);
     assert_eq!(
@@ -244,9 +251,10 @@ fn scroll_offset_for_item_centers_selected_and_clamps_to_bounds() {
     let items = (0..20)
         .map(|index| item(format!("Item {index}"), Message::One).selected(index == 10))
         .collect::<Vec<_>>();
+    let metrics = Metrics::from_items(&items);
     let trigger = Rectangle::new(Point::new(10.0, 10.0), Size::new(120.0, 30.0));
     let menu = layout(
-        &items,
+        &metrics,
         0.0,
         trigger,
         MenuWidth::Fixed(DEFAULT_WIDTH),
@@ -255,15 +263,15 @@ fn scroll_offset_for_item_centers_selected_and_clamps_to_bounds() {
         Rectangle::with_size(Size::new(800.0, 600.0)),
     );
 
-    assert_eq!(scroll_offset_for_item(&items, 0, &menu), 0.0);
+    assert_eq!(scroll_offset_for_item(&metrics, 0, &menu), 0.0);
     assert_eq!(
-        scroll_offset_for_item(&items, 19, &menu),
+        scroll_offset_for_item(&metrics, 19, &menu),
         max_scroll_offset(menu.content_height, menu.bounds.height)
     );
 
-    let mid_offset = scroll_offset_for_item(&items, 10, &menu);
+    let mid_offset = scroll_offset_for_item(&metrics, 10, &menu);
     let scrolled_menu = layout(
-        &items,
+        &metrics,
         mid_offset,
         trigger,
         MenuWidth::Fixed(DEFAULT_WIDTH),
@@ -271,7 +279,7 @@ fn scroll_offset_for_item_centers_selected_and_clamps_to_bounds() {
         4.0,
         Rectangle::with_size(Size::new(800.0, 600.0)),
     );
-    let row = item_bounds(&items, 10, &scrolled_menu);
+    let row = item_bounds(&metrics, 10, &scrolled_menu);
     let content = content_bounds(&scrolled_menu);
     assert!((row.center_y() - content.center_y()).abs() < 0.01);
 }
@@ -323,8 +331,9 @@ fn layout_tracks_whether_any_item_is_selected() {
     let viewport = Rectangle::with_size(Size::new(800.0, 600.0));
 
     let unselected = vec![item("One", Message::One), item("Two", Message::Two)];
+    let unselected_metrics = Metrics::from_items(&unselected);
     let unselected_menu = layout(
-        &unselected,
+        &unselected_metrics,
         0.0,
         trigger,
         MenuWidth::Fixed(DEFAULT_WIDTH),
@@ -338,8 +347,9 @@ fn layout_tracks_whether_any_item_is_selected() {
         item("One", Message::One),
         item("Two", Message::Two).selected(true),
     ];
+    let selected_metrics = Metrics::from_items(&selected);
     let selected_menu = layout(
-        &selected,
+        &selected_metrics,
         0.0,
         trigger,
         MenuWidth::Fixed(DEFAULT_WIDTH),
@@ -353,13 +363,14 @@ fn layout_tracks_whether_any_item_is_selected() {
 #[test]
 fn menu_width_policies_resolve_expected_widths() {
     let items = menu();
+    let metrics = Metrics::from_items(&items);
     let viewport = Rectangle::with_size(Size::new(800.0, 600.0));
     let narrow_trigger = Rectangle::new(Point::new(10.0, 10.0), Size::new(160.0, 30.0));
     let wide_trigger = Rectangle::new(Point::new(10.0, 10.0), Size::new(280.0, 30.0));
     let tiny_trigger = Rectangle::new(Point::new(10.0, 10.0), Size::new(80.0, 30.0));
 
     let auto_narrow = layout(
-        &items,
+        &metrics,
         0.0,
         narrow_trigger,
         MenuWidth::Auto,
@@ -368,7 +379,7 @@ fn menu_width_policies_resolve_expected_widths() {
         viewport,
     );
     let auto_wide = layout(
-        &items,
+        &metrics,
         0.0,
         wide_trigger,
         MenuWidth::Auto,
@@ -377,7 +388,7 @@ fn menu_width_policies_resolve_expected_widths() {
         viewport,
     );
     let match_narrow = layout(
-        &items,
+        &metrics,
         0.0,
         narrow_trigger,
         MenuWidth::MatchTrigger,
@@ -386,7 +397,7 @@ fn menu_width_policies_resolve_expected_widths() {
         viewport,
     );
     let match_tiny = layout(
-        &items,
+        &metrics,
         0.0,
         tiny_trigger,
         MenuWidth::MatchTrigger,
@@ -395,7 +406,7 @@ fn menu_width_policies_resolve_expected_widths() {
         viewport,
     );
     let fixed = layout(
-        &items,
+        &metrics,
         0.0,
         wide_trigger,
         MenuWidth::Fixed(180.0),
@@ -425,4 +436,125 @@ fn dropdown_width_sets_trigger_width() {
     );
 
     assert_eq!(tree.size.width, 180.0);
+}
+
+#[test]
+fn visible_range_matches_rows_intersecting_scrolled_viewport() {
+    let mut items = Vec::new();
+    for group in 0..10 {
+        items.push(section(format!("Group {group}")));
+        items.push(item(format!("Action A {group}"), Message::One));
+        items.push(item(format!("Action B {group}"), Message::Two));
+        items.push(separator());
+    }
+    let metrics = Metrics::from_items(&items);
+    let trigger = Rectangle::new(Point::new(10.0, 10.0), Size::new(120.0, 30.0));
+    let viewport = Rectangle::with_size(Size::new(800.0, 600.0));
+
+    for scroll_offset in [0.0, 12.5, 137.0, 400.0, 10_000.0] {
+        let menu = layout(
+            &metrics,
+            scroll_offset,
+            trigger,
+            MenuWidth::Fixed(DEFAULT_WIDTH),
+            120.0,
+            4.0,
+            viewport,
+        );
+        let content = content_bounds(&menu);
+        let expected: Vec<usize> = (0..items.len())
+            .filter(|&index| {
+                item_bounds(&metrics, index, &menu)
+                    .intersection(&content)
+                    .is_some()
+            })
+            .collect();
+        let actual: Vec<usize> = visible_range(&metrics, &menu, content).collect();
+        assert_eq!(actual, expected, "mismatch at scroll_offset={scroll_offset}");
+    }
+}
+
+#[test]
+fn hit_test_matches_mixed_item_heights_and_scrolled_edges() {
+    let mut items = Vec::new();
+    for group in 0..6 {
+        items.push(section(format!("Group {group}")));
+        items.push(item(format!("Action {group}"), Message::One));
+        items.push(separator());
+    }
+    let metrics = Metrics::from_items(&items);
+    let trigger = Rectangle::new(Point::new(10.0, 10.0), Size::new(120.0, 30.0));
+    let viewport = Rectangle::with_size(Size::new(800.0, 600.0));
+    let menu = layout(
+        &metrics,
+        SECTION_HEIGHT,
+        trigger,
+        MenuWidth::Fixed(DEFAULT_WIDTH),
+        120.0,
+        4.0,
+        viewport,
+    );
+    let content = content_bounds(&menu);
+
+    // Row 0 is scrolled exactly above the top of content_bounds; the top edge should hit row 1.
+    let top_edge = Point::new(content.x + MENU_PADDING + 4.0, content.y);
+    assert_eq!(hit_test(&metrics, &menu, top_edge), Hit::Row(1));
+
+    // Every visible row's center should hit its exact index.
+    for index in visible_range(&metrics, &menu, content) {
+        let visible = item_bounds(&metrics, index, &menu)
+            .intersection(&content)
+            .expect("visible row");
+        assert_eq!(hit_test(&metrics, &menu, visible.center()), Hit::Row(index));
+    }
+}
+
+#[test]
+fn diff_refreshes_cached_metrics_when_items_change_while_open() {
+    let window = Size::new(800.0, 600.0);
+    let viewport = Rectangle::with_size(window);
+
+    let initial = vec![
+        item("One", Message::One),
+        item("Two", Message::Two),
+        item("Three", Message::Three),
+    ];
+    let mut widget: Dropdown<'_, Message, ()> = dropdown(
+        iced_widget::Space::new().width(120.0).height(24.0),
+        initial,
+    )
+    .is_open(true);
+    let mut tree = Tree::new(&widget);
+    widget.diff(&mut tree);
+    widget.layout(&mut tree, &(), &layout::Limits::new(Size::ZERO, window));
+    {
+        let layout = iced_core::Layout::new(tree.size);
+        let _ = widget.overlay(&mut tree, layout, &(), &viewport, Vector::ZERO, window);
+    }
+
+    let state = tree.state.downcast_mut::<State>();
+    assert_eq!(state.metrics.len(), 3);
+    assert!(!state.metrics.has_selected());
+    assert!(!state.metrics_dirty);
+    state.active_index = Some(2);
+
+    // Replace items while open: shorter list with a selected item.
+    let updated = vec![item("Only", Message::One).selected(true)];
+    let mut updated_widget: Dropdown<'_, Message, ()> = dropdown(
+        iced_widget::Space::new().width(120.0).height(24.0),
+        updated,
+    )
+    .is_open(true);
+    updated_widget.diff(&mut tree);
+    updated_widget.layout(&mut tree, &(), &layout::Limits::new(Size::ZERO, window));
+    {
+        let layout = iced_core::Layout::new(tree.size);
+        let _ = updated_widget.overlay(&mut tree, layout, &(), &viewport, Vector::ZERO, window);
+    }
+
+    let state = tree.state.downcast_ref::<State>();
+    assert_eq!(state.metrics.len(), 1);
+    assert!(state.metrics.has_selected());
+    assert_eq!(state.active_index, None);
+    assert!(!state.metrics_dirty);
 }

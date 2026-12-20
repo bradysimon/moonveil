@@ -234,6 +234,9 @@ struct State {
     scroll_drag: Option<ScrollDrag>,
     /// We scroll to the selected item once when the overlay opens.
     needs_initial_scroll: bool,
+    /// Cached cumulative item offsets and row flags for the open menu.
+    metrics: menu::Metrics,
+    metrics_dirty: bool,
 }
 #[derive(Debug, Clone, Copy)]
 struct ScrollDrag {
@@ -247,6 +250,8 @@ impl State {
             scroll_offset: 0.0,
             scroll_drag: None,
             needs_initial_scroll: false,
+            metrics: menu::Metrics::default(),
+            metrics_dirty: true,
         }
     }
     fn open<Message, Font>(&mut self, items: &[Item<'_, Message, Font>]) {
@@ -257,6 +262,7 @@ impl State {
         self.scroll_offset = 0.0;
         self.scroll_drag = None;
         self.needs_initial_scroll = true;
+        self.metrics_dirty = true;
     }
     fn close(&mut self) {
         self.is_open = false;
@@ -264,6 +270,20 @@ impl State {
         self.scroll_offset = 0.0;
         self.scroll_drag = None;
         self.needs_initial_scroll = false;
+        self.metrics.clear();
+        self.metrics_dirty = true;
+    }
+    fn invalidate_metrics(&mut self) {
+        self.metrics_dirty = true;
+    }
+    fn sync_metrics<Message, Font>(&mut self, items: &[Item<'_, Message, Font>]) {
+        if self.metrics_dirty || self.metrics.len() != items.len() {
+            self.metrics.rebuild(items);
+            self.metrics_dirty = false;
+        }
+        if self.active_index.is_some_and(|index| index >= items.len()) {
+            self.active_index = None;
+        }
     }
     fn move_next<Message, Font>(&mut self, items: &[Item<'_, Message, Font>]) {
         self.active_index = self
@@ -301,6 +321,8 @@ where
 
     fn diff(&mut self, tree: &mut Tree) {
         tree.diff_children(std::slice::from_mut(&mut self.base));
+        let state = tree.state.downcast_mut::<State>();
+        state.invalidate_metrics();
     }
 
     fn size(&self) -> Size<Length> {
@@ -489,6 +511,7 @@ where
                 window,
             );
         }
+        state.sync_metrics(&self.items);
         let overlay = DropdownOverlay {
             state,
             items: &self.items,
@@ -505,7 +528,7 @@ where
             overlay.state.needs_initial_scroll = false;
             if let Some(index) = item::selected_index(overlay.items) {
                 overlay.state.scroll_offset =
-                    menu::scroll_offset_for_item(overlay.items, index, &menu);
+                    menu::scroll_offset_for_item(&overlay.state.metrics, index, &menu);
             }
         }
         menu::clamp_scroll_offset(&mut overlay.state.scroll_offset, &menu);
@@ -528,7 +551,7 @@ struct DropdownOverlay<'a, 'b, Message> {
 impl<Message> DropdownOverlay<'_, '_, Message> {
     fn menu(&self) -> menu::Layout {
         menu::layout(
-            self.items,
+            &self.state.metrics,
             self.state.scroll_offset,
             self.trigger,
             self.menu_width,
@@ -562,7 +585,7 @@ impl<Message: Clone> DropdownOverlay<'_, '_, Message> {
                     return;
                 }
                 if let Some(position) = position {
-                    let hit = menu::hit_test(self.items, &menu, position);
+                    let hit = menu::hit_test(&self.state.metrics, &menu, position);
                     let next = match hit {
                         Hit::Row(index) if self.items[index].is_enabled() => Some(index),
                         Hit::Row(_) | Hit::Chrome => None,
@@ -585,7 +608,7 @@ impl<Message: Clone> DropdownOverlay<'_, '_, Message> {
             }
             Event::Mouse(mouse::Event::WheelScrolled { delta }) => {
                 if let Some(position) = position
-                    && menu::hit_test(self.items, &menu, position) != Hit::Outside
+                    && menu.bounds.contains(position)
                 {
                     let changed = menu::scroll_menu_by(&mut self.state.scroll_offset, &menu, delta);
                     shell.capture_event();
@@ -605,7 +628,7 @@ impl<Message: Clone> DropdownOverlay<'_, '_, Message> {
                         shell.request_redraw();
                         return;
                     }
-                    match menu::hit_test(self.items, &menu, position) {
+                    match menu::hit_test(&self.state.metrics, &menu, position) {
                         Hit::Row(index) => {
                             self.state.active_index =
                                 self.items[index].is_enabled().then_some(index);
@@ -637,25 +660,25 @@ impl<Message: Clone> DropdownOverlay<'_, '_, Message> {
                 }
                 keyboard::Key::Named(key::Named::ArrowDown) => {
                     self.state.move_next(self.items);
-                    ensure_active_visible(self.items, self.state, &menu);
+                    ensure_active_visible(self.state, &menu);
                     shell.capture_event();
                     shell.request_redraw();
                 }
                 keyboard::Key::Named(key::Named::ArrowUp) => {
                     self.state.move_previous(self.items);
-                    ensure_active_visible(self.items, self.state, &menu);
+                    ensure_active_visible(self.state, &menu);
                     shell.capture_event();
                     shell.request_redraw();
                 }
                 keyboard::Key::Named(key::Named::Home) => {
                     self.state.active_index = item::first_navigable_index(self.items);
-                    ensure_active_visible(self.items, self.state, &menu);
+                    ensure_active_visible(self.state, &menu);
                     shell.capture_event();
                     shell.request_redraw();
                 }
                 keyboard::Key::Named(key::Named::End) => {
                     self.state.active_index = item::last_navigable_index(self.items);
-                    ensure_active_visible(self.items, self.state, &menu);
+                    ensure_active_visible(self.state, &menu);
                     shell.capture_event();
                     shell.request_redraw();
                 }
@@ -707,7 +730,7 @@ where
             return mouse::Interaction::default();
         };
 
-        match menu::hit_test(self.items, &menu, position) {
+        match menu::hit_test(&self.state.metrics, &menu, position) {
             Hit::Row(index) if self.items[index].message().is_some() => mouse::Interaction::Pointer,
             Hit::Row(_) | Hit::Chrome => mouse::Interaction::Idle,
             Hit::Outside => mouse::Interaction::default(),
@@ -728,6 +751,7 @@ where
                 renderer,
                 &style,
                 self.items,
+                &self.state.metrics,
                 &menu,
                 self.state.active_index,
                 cursor,
@@ -746,15 +770,11 @@ fn close<Message: Clone>(
         shell.publish(message.clone());
     }
 }
-fn ensure_active_visible<Message, Font>(
-    items: &[Item<'_, Message, Font>],
-    state: &mut State,
-    menu: &menu::Layout,
-) {
+fn ensure_active_visible(state: &mut State, menu: &menu::Layout) {
     let Some(index) = state.active_index else {
         return;
     };
-    let row = menu::item_bounds(items, index, menu);
+    let row = menu::item_bounds(&state.metrics, index, menu);
     let top = menu.bounds.y + MENU_PADDING;
     let bottom = menu.bounds.y + menu.bounds.height - MENU_PADDING;
     if row.y < top {
@@ -769,6 +789,7 @@ fn draw_menu<Message, Renderer: text::Renderer + svg::Renderer>(
     renderer: &mut Renderer,
     style: &menu::Style,
     items: &[Item<'_, Message>],
+    metrics: &menu::Metrics,
     menu: &menu::Layout,
     active_index: Option<usize>,
     cursor: mouse::Cursor,
@@ -789,7 +810,7 @@ fn draw_menu<Message, Renderer: text::Renderer + svg::Renderer>(
             );
             let content = menu::content_bounds(menu);
             renderer.with_layer(content, |renderer| {
-                draw_items(renderer, style, items, menu, active_index, content)
+                draw_items(renderer, style, items, metrics, menu, active_index, content)
             });
             if menu.content_height > menu.bounds.height {
                 draw_scroll_indicator(renderer, style, menu, cursor);
@@ -802,13 +823,15 @@ fn draw_items<Message, Renderer: text::Renderer + svg::Renderer>(
     renderer: &mut Renderer,
     style: &menu::Style,
     items: &[Item<'_, Message>],
+    metrics: &menu::Metrics,
     menu: &menu::Layout,
     active_index: Option<usize>,
     viewport: Rectangle,
 ) {
     let font = renderer.font();
-    for (index, item) in items.iter().enumerate() {
-        let bounds = menu::item_bounds(items, index, menu);
+    for index in menu::visible_range(metrics, menu, viewport) {
+        let item = &items[index];
+        let bounds = menu::item_bounds(metrics, index, menu);
         let Some(visible) = bounds.intersection(&viewport) else {
             continue;
         };

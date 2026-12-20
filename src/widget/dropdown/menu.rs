@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use iced_core::{Background, Border, Color, Pixels, Point, Rectangle, Shadow, Size, mouse};
 
 use super::{Item, defaults::*};
@@ -140,8 +142,78 @@ impl From<u32> for Width {
     }
 }
 
+/// Cached vertical offsets and row feature flags for a dropdown's items.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Metrics {
+    /// Cumulative item y-offsets relative to `menu.bounds.y + MENU_PADDING`.
+    /// When built from `N` items, has length `N + 1` where `offsets[i]` is the
+    /// top of item `i` and `offsets[N]` is the total height of all items.
+    offsets: Vec<f32>,
+    has_selected: bool,
+    has_leading: bool,
+}
+
+impl Metrics {
+    #[cfg(test)]
+    pub(super) fn from_items<Message, Font>(items: &[Item<'_, Message, Font>]) -> Self {
+        let mut metrics = Self::default();
+        metrics.rebuild(items);
+        metrics
+    }
+
+    pub(super) fn rebuild<Message, Font>(&mut self, items: &[Item<'_, Message, Font>]) {
+        self.offsets.clear();
+        self.offsets.reserve(items.len() + 1);
+        self.offsets.push(0.0);
+
+        let mut y = 0.0;
+        let mut has_selected = false;
+        let mut has_leading = false;
+
+        for item in items {
+            y += item_height(item);
+            self.offsets.push(y);
+            has_selected |= item.is_selected();
+            has_leading |= item.has_leading();
+        }
+
+        self.has_selected = has_selected;
+        self.has_leading = has_leading;
+    }
+
+    pub(super) fn clear(&mut self) {
+        self.offsets = Vec::new();
+        self.has_selected = false;
+        self.has_leading = false;
+    }
+
+    pub(super) fn len(&self) -> usize {
+        self.offsets.len().saturating_sub(1)
+    }
+
+    pub(super) fn content_height(&self) -> f32 {
+        MENU_PADDING * 2.0 + self.offsets.last().copied().unwrap_or(0.0)
+    }
+
+    pub(super) fn has_selected(&self) -> bool {
+        self.has_selected
+    }
+
+    pub(super) fn has_leading(&self) -> bool {
+        self.has_leading
+    }
+
+    pub(super) fn item_top(&self, index: usize) -> f32 {
+        self.offsets[index]
+    }
+
+    pub(super) fn item_height(&self, index: usize) -> f32 {
+        self.offsets[index + 1] - self.offsets[index]
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
-pub struct Layout {
+pub(super) struct Layout {
     pub bounds: Rectangle,
     pub content_height: f32,
     pub scroll_offset: f32,
@@ -150,14 +222,14 @@ pub struct Layout {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Hit {
+pub(super) enum Hit {
     Outside,
     Chrome,
     Row(usize),
 }
 
-pub fn layout<Message, Font>(
-    items: &[Item<'_, Message, Font>],
+pub(super) fn layout(
+    metrics: &Metrics,
     scroll_offset: f32,
     trigger: Rectangle,
     width: Width,
@@ -171,7 +243,7 @@ pub fn layout<Message, Font>(
         Width::Fixed(width) => width,
     }
     .max(MIN_WIDTH);
-    let content_height = content_height(items);
+    let content_height = metrics.content_height();
     let height = content_height
         .min(max_height)
         .min((viewport.height - EDGE_PADDING * 2.0).max(ITEM_HEIGHT));
@@ -179,13 +251,13 @@ pub fn layout<Message, Font>(
     Layout {
         bounds,
         content_height,
-        has_selected: items.iter().any(Item::is_selected),
+        has_selected: metrics.has_selected(),
         scroll_offset: scroll_offset.clamp(0.0, max_scroll_offset(content_height, bounds.height)),
-        has_leading: items.iter().any(Item::has_leading),
+        has_leading: metrics.has_leading(),
     }
 }
 
-pub fn content_bounds(menu: &Layout) -> Rectangle {
+pub(super) fn content_bounds(menu: &Layout) -> Rectangle {
     Rectangle {
         x: menu.bounds.x,
         y: menu.bounds.y + MENU_PADDING,
@@ -193,10 +265,8 @@ pub fn content_bounds(menu: &Layout) -> Rectangle {
         height: (menu.bounds.height - MENU_PADDING * 2.0).max(0.0),
     }
 }
-pub fn content_height<Message, Font>(items: &[Item<'_, Message, Font>]) -> f32 {
-    MENU_PADDING * 2.0 + items.iter().map(item_height).sum::<f32>()
-}
-pub fn item_height<Message, Font>(item: &Item<'_, Message, Font>) -> f32 {
+
+pub(super) fn item_height<Message, Font>(item: &Item<'_, Message, Font>) -> f32 {
     match item {
         Item::Action { .. } => ITEM_HEIGHT,
         Item::Section { .. } => SECTION_HEIGHT,
@@ -204,7 +274,12 @@ pub fn item_height<Message, Font>(item: &Item<'_, Message, Font>) -> f32 {
     }
 }
 
-pub fn place_menu(trigger: Rectangle, size: Size, viewport: Rectangle, offset: f32) -> Rectangle {
+pub(super) fn place_menu(
+    trigger: Rectangle,
+    size: Size,
+    viewport: Rectangle,
+    offset: f32,
+) -> Rectangle {
     let right = viewport.x + viewport.width - EDGE_PADDING;
     let bottom = viewport.y + viewport.height - EDGE_PADDING;
     let below_y = trigger.y + trigger.height + offset;
@@ -227,14 +302,24 @@ pub fn place_menu(trigger: Rectangle, size: Size, viewport: Rectangle, offset: f
     }
 }
 
-pub fn item_bounds<Message, Font>(
-    items: &[Item<'_, Message, Font>],
-    index: usize,
-    menu: &Layout,
-) -> Rectangle {
-    let y = menu.bounds.y + MENU_PADDING - menu.scroll_offset
-        + items.iter().take(index).map(item_height).sum::<f32>();
-    row_bounds(menu, y, item_height(&items[index]))
+pub(super) fn item_bounds(metrics: &Metrics, index: usize, menu: &Layout) -> Rectangle {
+    let y = menu.bounds.y + MENU_PADDING - menu.scroll_offset + metrics.item_top(index);
+    row_bounds(menu, y, metrics.item_height(index))
+}
+
+/// Returns the range of item indices whose vertical span intersects `viewport`.
+pub(super) fn visible_range(metrics: &Metrics, menu: &Layout, viewport: Rectangle) -> Range<usize> {
+    let len = metrics.len();
+    if len == 0 || viewport.height <= 0.0 {
+        return 0..0;
+    }
+
+    let origin = menu.bounds.y + MENU_PADDING - menu.scroll_offset;
+    let start = metrics.offsets[1..].partition_point(|&bottom| origin + bottom <= viewport.y);
+    let end =
+        metrics.offsets[..len].partition_point(|&top| origin + top < viewport.y + viewport.height);
+
+    start.min(end)..end
 }
 
 /// Places a row horizontally, keeping it clear of the scrollbar when the menu scrolls.
@@ -257,7 +342,7 @@ fn is_scrollable(menu: &Layout) -> bool {
     menu.content_height > menu.bounds.height
 }
 
-pub fn scrollbar_track_bounds(menu: &Layout) -> Option<Rectangle> {
+pub(super) fn scrollbar_track_bounds(menu: &Layout) -> Option<Rectangle> {
     is_scrollable(menu).then(|| Rectangle {
         x: menu.bounds.x + menu.bounds.width - SCROLLBAR_EDGE_PADDING - SCROLLBAR_WIDTH,
         y: menu.bounds.y + SCROLLBAR_EDGE_PADDING,
@@ -265,7 +350,7 @@ pub fn scrollbar_track_bounds(menu: &Layout) -> Option<Rectangle> {
         height: (menu.bounds.height - SCROLLBAR_EDGE_PADDING * 2.0).max(0.0),
     })
 }
-pub fn scrollbar_thumb_bounds(menu: &Layout) -> Option<Rectangle> {
+pub(super) fn scrollbar_thumb_bounds(menu: &Layout) -> Option<Rectangle> {
     let track = scrollbar_track_bounds(menu)?;
     let thumb_height = (menu.bounds.height / menu.content_height * track.height)
         .max(24.0)
@@ -284,13 +369,13 @@ pub fn scrollbar_thumb_bounds(menu: &Layout) -> Option<Rectangle> {
         height: thumb_height,
     })
 }
-pub fn scrollbar_thumb_at_position(menu: &Layout, position: Point) -> Option<Rectangle> {
+pub(super) fn scrollbar_thumb_at_position(menu: &Layout, position: Point) -> Option<Rectangle> {
     let thumb = scrollbar_thumb_bounds(menu)?;
     scrollbar_thumb_hit_bounds(thumb)
         .contains(position)
         .then_some(thumb)
 }
-pub fn scrollbar_thumb_hit_bounds(thumb: Rectangle) -> Rectangle {
+pub(super) fn scrollbar_thumb_hit_bounds(thumb: Rectangle) -> Rectangle {
     Rectangle {
         x: thumb.x - SCROLLBAR_HIT_PADDING,
         y: thumb.y - SCROLLBAR_HIT_PADDING / 2.0,
@@ -298,7 +383,7 @@ pub fn scrollbar_thumb_hit_bounds(thumb: Rectangle) -> Rectangle {
         height: thumb.height + SCROLLBAR_HIT_PADDING,
     }
 }
-pub fn scroll_offset_from_thumb_position(menu: &Layout, thumb_y: f32) -> f32 {
+pub(super) fn scroll_offset_from_thumb_position(menu: &Layout, thumb_y: f32) -> f32 {
     let Some(track) = scrollbar_track_bounds(menu) else {
         return 0.0;
     };
@@ -313,11 +398,7 @@ pub fn scroll_offset_from_thumb_position(menu: &Layout, thumb_y: f32) -> f32 {
         * max_scroll_offset(menu.content_height, menu.bounds.height)
 }
 
-pub fn hit_test<Message, Font>(
-    items: &[Item<'_, Message, Font>],
-    menu: &Layout,
-    position: Point,
-) -> Hit {
+pub(super) fn hit_test(metrics: &Metrics, menu: &Layout, position: Point) -> Hit {
     if !menu.bounds.contains(position) {
         return Hit::Outside;
     }
@@ -325,49 +406,51 @@ pub fn hit_test<Message, Font>(
     if !content_bounds.contains(position) {
         return Hit::Chrome;
     }
-    let mut y = menu.bounds.y + MENU_PADDING - menu.scroll_offset;
-    for (index, item) in items.iter().enumerate() {
-        let height = item_height(item);
-        let bounds = row_bounds(menu, y, height);
+    let len = metrics.len();
+    if len == 0 {
+        return Hit::Chrome;
+    }
+
+    let origin = menu.bounds.y + MENU_PADDING - menu.scroll_offset;
+    let index = metrics.offsets[1..].partition_point(|&bottom| origin + bottom < position.y);
+
+    for candidate in index..(index + 2).min(len) {
+        let bounds = item_bounds(metrics, candidate, menu);
         if bounds
             .intersection(&content_bounds)
             .is_some_and(|visible| visible.contains(position))
         {
-            return Hit::Row(index);
+            return Hit::Row(candidate);
         }
-        y += height;
     }
+
     Hit::Chrome
 }
 
-pub fn max_scroll_offset(content_height: f32, bounds_height: f32) -> f32 {
+pub(super) fn max_scroll_offset(content_height: f32, bounds_height: f32) -> f32 {
     (content_height - bounds_height).max(0.0)
 }
-pub fn clamp_scroll_offset(offset: &mut f32, menu: &Layout) {
+pub(super) fn clamp_scroll_offset(offset: &mut f32, menu: &Layout) {
     *offset = offset.clamp(
         0.0,
         max_scroll_offset(menu.content_height, menu.bounds.height),
     );
 }
-pub fn scroll_offset_for_item<Message, Font>(
-    items: &[Item<'_, Message, Font>],
-    index: usize,
-    menu: &Layout,
-) -> f32 {
-    let item_top = items.iter().take(index).map(item_height).sum::<f32>();
-    let item_center = item_top + item_height(&items[index]) / 2.0;
+pub(super) fn scroll_offset_for_item(metrics: &Metrics, index: usize, menu: &Layout) -> f32 {
+    let item_top = metrics.item_top(index);
+    let item_center = item_top + metrics.item_height(index) / 2.0;
     let visible_height = (menu.bounds.height - MENU_PADDING * 2.0).max(0.0);
     let mut offset = item_center - visible_height / 2.0;
     clamp_scroll_offset(&mut offset, menu);
     offset
 }
-pub fn scroll_delta_y(delta: &mouse::ScrollDelta) -> f32 {
+pub(super) fn scroll_delta_y(delta: &mouse::ScrollDelta) -> f32 {
     match delta {
         mouse::ScrollDelta::Lines { y, .. } => -*y * SCROLL_LINE_HEIGHT,
         mouse::ScrollDelta::Pixels { y, .. } => -*y,
     }
 }
-pub fn scroll_menu_by(offset: &mut f32, menu: &Layout, delta: &mouse::ScrollDelta) -> bool {
+pub(super) fn scroll_menu_by(offset: &mut f32, menu: &Layout, delta: &mouse::ScrollDelta) -> bool {
     let previous = *offset;
     *offset += scroll_delta_y(delta);
     clamp_scroll_offset(offset, menu);

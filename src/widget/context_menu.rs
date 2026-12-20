@@ -32,12 +32,13 @@ pub use item::Item;
 use menu::{Level, Metrics};
 pub use shortcut::{Key, Shortcut};
 
-/// Creates a context menu around a base element and menu items.
-pub fn context_menu<'a, Message, Renderer>(
+/// Creates a context menu around a base element and lazily built menu items.
+pub fn context_menu<'a, Items, Message, Renderer>(
     base: impl iced_core::Widget<Message, crate::Theme, Renderer> + 'a,
-    items: impl IntoIterator<Item = Item<'a, Message>>,
+    items: impl FnOnce() -> Items + 'a,
 ) -> ContextMenu<'a, Message, Renderer>
 where
+    Items: IntoIterator<Item = Item<'a, Message>>,
     Message: Clone + 'a,
     Renderer: text::Renderer + svg::Renderer + 'a,
 {
@@ -82,6 +83,24 @@ pub fn separator<Message>() -> Item<'static, Message> {
     Item::Separator
 }
 
+enum MenuItems<'a, Message> {
+    Ready(Vec<Item<'a, Message>>),
+    Lazy(Option<Box<dyn FnOnce() -> Vec<Item<'a, Message>> + 'a>>),
+}
+
+impl<'a, Message> MenuItems<'a, Message> {
+    fn resolve(&mut self) -> &[Item<'a, Message>] {
+        if let Self::Lazy(builder) = self {
+            let items = builder.take().map_or_else(Vec::new, |build| build());
+            *self = Self::Ready(items);
+        }
+        match self {
+            Self::Ready(items) => items,
+            Self::Lazy(_) => unreachable!(),
+        }
+    }
+}
+
 /// A widget that opens a context menu when its base content is right-clicked.
 pub struct ContextMenu<'a, Message, Renderer = iced_widget::Renderer>
 where
@@ -89,7 +108,7 @@ where
     Renderer: text::Renderer + svg::Renderer + 'a,
 {
     base: Element<'a, Message, Renderer>,
-    items: Vec<Item<'a, Message>>,
+    items: MenuItems<'a, Message>,
     width: f32,
     max_height: f32,
     class: <Theme as Catalog>::Class<'a>,
@@ -100,14 +119,19 @@ where
     Message: Clone + 'a,
     Renderer: text::Renderer + svg::Renderer + 'a,
 {
-    /// Creates a context menu around a base element and menu items.
-    pub fn new(
+    /// Creates a context menu around a base element and lazily built menu items.
+    ///
+    /// The `items` closure is only evaluated when the menu opens or while it is open.
+    pub fn new<Items>(
         base: impl iced_core::Widget<Message, crate::Theme, Renderer> + 'a,
-        items: impl IntoIterator<Item = Item<'a, Message>>,
-    ) -> Self {
+        items: impl FnOnce() -> Items + 'a,
+    ) -> Self
+    where
+        Items: IntoIterator<Item = Item<'a, Message>>,
+    {
         Self {
             base: iced_core::Widget::_boxed(base),
-            items: items.into_iter().collect(),
+            items: MenuItems::Lazy(Some(Box::new(move || items().into_iter().collect()))),
             width: DEFAULT_WIDTH,
             max_height: MAX_HEIGHT,
             class: <Theme as Catalog>::default(),
@@ -376,24 +400,14 @@ where
             return;
         }
 
-        match event {
-            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Right)) => {
-                if let Some(position) = cursor.position_over(layout.bounds()) {
-                    tree.state
-                        .downcast_mut::<State>()
-                        .open(position, &self.items);
-                    shell.capture_event();
-                    shell.invalidate_overlay();
-                    shell.request_redraw();
-                }
-            }
-            Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. }) => {
-                if let Some(message) = item::shortcut_message(&self.items, key, *modifiers) {
-                    shell.publish(message.clone());
-                    shell.capture_event();
-                }
-            }
-            _ => {}
+        if let Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Right)) = event
+            && let Some(position) = cursor.position_over(layout.bounds())
+        {
+            let items = self.items.resolve();
+            tree.state.downcast_mut::<State>().open(position, items);
+            shell.capture_event();
+            shell.invalidate_overlay();
+            shell.request_redraw();
         }
     }
 
@@ -464,9 +478,10 @@ where
             );
         }
 
+        let items = self.items.resolve();
         let overlay = ContextMenuOverlay {
             state,
-            items: &self.items,
+            items,
             width: self.width,
             max_height: self.max_height,
             translation,

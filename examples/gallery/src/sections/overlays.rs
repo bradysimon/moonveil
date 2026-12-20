@@ -165,31 +165,35 @@ fn action_menu_panel() -> impl Widget<Message> + 'static {
                 .class(container::Variant::Sunken.floating())
                 .padding([10, 12])
                 .width(Fill),
-                [
-                    context_menu::item("Open build log", Message::Action).shortcut(
-                        context_menu::Shortcut::command(context_menu::Key::Character('l')),
-                    ),
-                    context_menu::item("Copy artifact URL", Message::Action).shortcut(
-                        context_menu::Shortcut::shift_command(context_menu::Key::Character('c')),
-                    ),
-                    context_menu::separator(),
-                    context_menu::submenu(
-                        "Promote to",
-                        [
-                            context_menu::item("Staging", Message::Action),
-                            context_menu::item("Production", Message::Action),
-                            context_menu::item("Canary", Message::Action).disabled(true),
-                        ],
-                    ),
-                    context_menu::submenu(
-                        "Deploy to region",
-                        DEPLOY_REGIONS
-                            .iter()
-                            .map(|region| context_menu::item(*region, Message::Action)),
-                    ),
-                    context_menu::separator(),
-                    context_menu::item_maybe("Delete artifact", None),
-                ],
+                || {
+                    [
+                        context_menu::item("Open build log", Message::Action).shortcut(
+                            context_menu::Shortcut::command(context_menu::Key::Character('l')),
+                        ),
+                        context_menu::item("Copy artifact URL", Message::Action).shortcut(
+                            context_menu::Shortcut::shift_command(context_menu::Key::Character(
+                                'c',
+                            )),
+                        ),
+                        context_menu::separator(),
+                        context_menu::submenu(
+                            "Promote to",
+                            [
+                                context_menu::item("Staging", Message::Action),
+                                context_menu::item("Production", Message::Action),
+                                context_menu::item("Canary", Message::Action).disabled(true),
+                            ],
+                        ),
+                        context_menu::submenu(
+                            "Deploy to region",
+                            DEPLOY_REGIONS
+                                .iter()
+                                .map(|region| context_menu::item(*region, Message::Action)),
+                        ),
+                        context_menu::separator(),
+                        context_menu::item_maybe("Delete artifact", None),
+                    ]
+                },
             ),
         ]
         .spacing(spacing::SM),

@@ -24,7 +24,8 @@ pub enum Item<'a, Message> {
 }
 
 impl<'a, Message> Item<'a, Message> {
-    /// Adds a keyboard shortcut to an action item.
+    /// Adds a keyboard shortcut hint to an action item that will
+    /// trigger the action while the context menu is open.
     #[must_use]
     pub fn shortcut(mut self, shortcut: Shortcut) -> Self {
         if let Self::Action {

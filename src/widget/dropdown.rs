@@ -367,8 +367,18 @@ where
     }
 
     fn size(&self) -> Size<Length> {
-        let size = self.base.size();
-        Size::new(self.width.unwrap_or(size.width), size.height)
+        let content = self.base.size();
+        let padding = Size::from(self.padding);
+        let padded = |length, inset| match length {
+            Length::Fixed(pixels) => Length::Fixed(pixels + inset),
+            length => length,
+        };
+
+        Size::new(
+            self.width
+                .unwrap_or_else(|| padded(content.width, padding.width)),
+            padded(content.height, padding.height),
+        )
     }
 
     fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {

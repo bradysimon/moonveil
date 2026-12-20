@@ -266,19 +266,25 @@ fn scroll_offset_for_item_centers_selected_and_clamps_to_bounds() {
 
 #[test]
 fn layout_respects_trigger_length() {
-    let base = iced_widget::Space::new().width(Length::Fill).height(24.0);
-    let mut widget: Dropdown<'_, Message, ()> = dropdown(base, menu());
-    let mut tree = Tree::new(&widget);
-    widget.diff(&mut tree);
+    for (width, expected_width) in [(Length::Fixed(100.0), 120.0), (Length::Fill, 320.0)] {
+        let base = iced_widget::Space::new().width(width).height(24.0);
+        let mut widget: Dropdown<'_, Message, ()> = dropdown(base, menu()).padding([6.0, 10.0]);
+        let mut tree = Tree::new(&widget);
+        widget.diff(&mut tree);
 
-    widget.layout(
-        &mut tree,
-        &(),
-        &layout::Limits::new(Size::ZERO, Size::new(320.0, 200.0)),
-    );
+        widget.layout(
+            &mut tree,
+            &(),
+            &layout::Limits::new(Size::ZERO, Size::new(320.0, 200.0)),
+        );
 
-    assert_eq!(tree.size.width, 320.0);
-    assert_eq!(tree.size.height, 24.0);
+        assert_eq!(tree.size, Size::new(expected_width, 36.0));
+        assert_eq!(
+            tree.children[0].size,
+            Size::new(expected_width - 20.0, 24.0)
+        );
+        assert_eq!(tree.children[0].translation, Vector::new(10.0, 6.0));
+    }
 }
 
 #[test]
@@ -587,8 +593,9 @@ fn scrollable_auto_width_accounts_for_scrollbar_and_row_chrome() {
 
 #[test]
 fn dropdown_width_sets_trigger_width() {
-    let base = iced_widget::Space::new().width(Length::Shrink).height(24.0);
-    let mut widget: Dropdown<'_, Message, ()> = dropdown(base, menu()).width(180.0);
+    let base = iced_widget::Space::new().width(100.0).height(24.0);
+    let mut widget: Dropdown<'_, Message, ()> =
+        dropdown(base, menu()).padding([6.0, 10.0]).width(100.0);
     let mut tree = Tree::new(&widget);
     widget.diff(&mut tree);
 
@@ -598,7 +605,8 @@ fn dropdown_width_sets_trigger_width() {
         &layout::Limits::new(Size::ZERO, Size::new(400.0, 200.0)),
     );
 
-    assert_eq!(tree.size.width, 180.0);
+    assert_eq!(tree.size, Size::new(100.0, 36.0));
+    assert_eq!(tree.children[0].size, Size::new(80.0, 24.0));
 }
 
 #[test]

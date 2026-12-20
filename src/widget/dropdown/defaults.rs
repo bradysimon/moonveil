@@ -15,6 +15,7 @@ pub(super) const LEADING_SIZE: f32 = 16.0;
 pub(super) const LEADING_GAP: f32 = 8.0;
 pub(super) const CHECK_SIZE: f32 = 14.0;
 pub(super) const CHECK_GAP: f32 = 8.0;
+pub(super) const CHEVRON_SIZE: f32 = 14.0;
 pub(super) const SCROLL_LINE_HEIGHT: f32 = 60.0;
 pub(super) const SCROLLBAR_WIDTH: f32 = 4.0;
 pub(super) const SCROLLBAR_EDGE_PADDING: f32 = 3.0;

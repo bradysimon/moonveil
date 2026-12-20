@@ -5,8 +5,9 @@ mod item;
 pub mod menu;
 #[cfg(test)]
 mod tests;
+mod trigger;
 
-use std::borrow::Cow;
+use std::borrow::{Borrow, Cow};
 
 use super::typeahead::{self, Typeahead};
 use crate::{
@@ -22,7 +23,7 @@ use iced_core::{
     mouse, overlay,
     renderer::{self, Quad},
     svg,
-    text::{self, Text},
+    text::{self, IntoFragment, Text},
     time::Instant,
     touch,
     widget::{Operation, Tree, tree},
@@ -31,6 +32,7 @@ use iced_core::{
 pub use item::{Item, Leading};
 use menu::Hit;
 pub use menu::Width as MenuWidth;
+pub use trigger::trigger;
 
 /// The default padding applied around dropdown content.
 pub const PADDING: Padding = Padding {
@@ -50,6 +52,29 @@ where
     Renderer: text::Renderer + svg::Renderer + 'a,
 {
     Dropdown::new(base, items)
+}
+
+/// Creates a single-select dropdown whose trigger displays the selected option.
+pub fn select<'a, T, Label, Message, Renderer>(
+    selected: impl Borrow<T>,
+    options: impl IntoIterator<Item = T>,
+    label: impl Fn(&T) -> Label,
+    on_select: impl Fn(T) -> Message,
+) -> Dropdown<'a, Message, Renderer>
+where
+    T: PartialEq,
+    Label: IntoFragment<'a>,
+    Message: Clone + 'a,
+    Renderer: text::Renderer + svg::Renderer + 'a,
+{
+    let selected = selected.borrow();
+    let trigger = trigger(label(selected));
+    let items = options.into_iter().map(|option| {
+        let is_selected = &option == selected;
+        item(label(&option).into_fragment(), on_select(option)).selected(is_selected)
+    });
+
+    dropdown(trigger, items)
 }
 
 /// Creates an enabled action item.

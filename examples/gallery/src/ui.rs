@@ -23,13 +23,6 @@ use crate::shared::{Rounding, ThemeChoice};
 static GITHUB_LOGO: LazyLock<svg::Handle> =
     LazyLock::new(|| svg::Handle::from_memory(include_bytes!("assets/github.svg")));
 
-static CHEVRON_DOWN: LazyLock<svg::Handle> = LazyLock::new(|| {
-    svg::Handle::from_memory(
-        br##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>"##
-            .as_slice(),
-    )
-});
-
 pub(crate) const COLOR_MODE_ICON: &[u8] = br##"
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
     <path d="M15 42 27 17l8 18 5-10 9 17H15Z" fill="#8dd2ff"/>
@@ -144,52 +137,24 @@ pub(crate) fn workspace(gallery: &Gallery) -> impl Widget<Message> + '_ {
     .height(Fill)
 }
 
-fn select_dropdown<'a, T: Copy + PartialEq + 'a>(
-    selected: T,
-    options: &'a [T],
-    label: impl Fn(T) -> &'static str,
-    on_select: impl Fn(T) -> Message,
-    width: impl Into<Length>,
-) -> impl Widget<Message> + 'a {
-    let trigger = row![
-        text(label(selected))
-            .size(text::Size::default())
-            .class(text::Variant::Primary),
-        Space::new().width(Fill),
-        svg(CHEVRON_DOWN.clone())
-            .class(svg::Variant::Muted)
-            .width(14)
-            .height(14),
-    ]
-    .align_y(Center)
-    .spacing(spacing::SM);
-
-    let items = options.iter().copied().map(|option| {
-        dropdown::item(label(option), on_select(option)).selected(option == selected)
-    });
-
-    dropdown(trigger, items)
-        .class(dropdown::Variant::Standard)
-        .padding([6.0, 10.0])
-        .width(width)
-        .menu_width(dropdown::MenuWidth::MatchTrigger)
-}
-
 pub(crate) fn toolbar(gallery: &Gallery) -> impl Widget<Message> + '_ {
-    let theme_picker = select_dropdown(
+    let theme_picker = dropdown::select(
         gallery.theme_choice,
-        &ThemeChoice::ALL,
-        ThemeChoice::label,
+        ThemeChoice::ALL,
+        |choice| choice.label(),
         Message::SelectTheme,
-        150.0,
-    );
-    let rounding_picker = select_dropdown(
+    )
+    .width(150.0)
+    .menu_width(dropdown::MenuWidth::MatchTrigger);
+
+    let rounding_picker = dropdown::select(
         gallery.rounding,
-        &Rounding::ALL,
-        Rounding::label,
+        Rounding::ALL,
+        |rounding| rounding.label(),
         Message::SelectRounding,
-        150.0,
-    );
+    )
+    .width(150.0)
+    .menu_width(dropdown::MenuWidth::MatchTrigger);
 
     container(
         row![

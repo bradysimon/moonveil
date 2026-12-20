@@ -1025,6 +1025,37 @@ fn arrow_navigation_clears_active_typeahead() {
 }
 
 #[test]
+fn select_marks_selected_option_and_publishes_option_message() {
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum Choice {
+        Alpha,
+        Beta,
+        Gamma,
+    }
+
+    let label = |choice: &Choice| match choice {
+        Choice::Alpha => "Alpha",
+        Choice::Beta => "Beta",
+        Choice::Gamma => "Gamma",
+    };
+
+    let widget: Dropdown<'_, Choice, ()> = super::select(
+        Choice::Beta,
+        [Choice::Alpha, Choice::Beta, Choice::Gamma],
+        label,
+        |choice| choice,
+    );
+
+    assert_eq!(widget.items.len(), 3);
+    assert!(!widget.items[0].is_selected());
+    assert!(widget.items[1].is_selected());
+    assert!(!widget.items[2].is_selected());
+    assert_eq!(widget.items[0].message(), Some(&Choice::Alpha));
+    assert_eq!(widget.items[1].message(), Some(&Choice::Beta));
+    assert_eq!(widget.items[2].message(), Some(&Choice::Gamma));
+}
+
+#[test]
 #[ignore]
 fn bench_auto_width_measurement() {
     use iced_core::Renderer as _;

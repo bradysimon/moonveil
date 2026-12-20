@@ -141,7 +141,7 @@ fn action_menu_panel() -> impl Widget<Message> + 'static {
             rule::horizontal(1).class(rule::Variant::Subtle),
             row![
                 dropdown(
-                    text("Release menu  ↓"),
+                    dropdown::trigger("Release menu"),
                     [
                         dropdown::section("Release"),
                         dropdown::item("Deploy preview", Message::Action),
@@ -151,7 +151,7 @@ fn action_menu_panel() -> impl Widget<Message> + 'static {
                     ],
                 ),
                 dropdown(
-                    text("Configuration  ↓"),
+                    dropdown::trigger("Configuration"),
                     [
                         dropdown::section("Environment"),
                         dropdown::item("Edit variables", Message::Action),

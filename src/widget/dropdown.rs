@@ -317,6 +317,8 @@ struct State {
     scroll_drag: Option<ScrollDrag>,
     /// Whether the overlay still needs to reveal the initial active item.
     needs_initial_scroll: bool,
+    /// Whether the pointer has entered the menu since opening or last leaving.
+    pointer_in_menu: bool,
     /// Cached cumulative item offsets and row flags for the open menu.
     metrics: menu::Metrics,
     metrics_dirty: bool,
@@ -334,6 +336,7 @@ impl State {
             scroll_offset: 0.0,
             scroll_drag: None,
             needs_initial_scroll: false,
+            pointer_in_menu: false,
             metrics: menu::Metrics::default(),
             metrics_dirty: true,
             typeahead: Typeahead::default(),
@@ -342,12 +345,11 @@ impl State {
 
     fn open<Message, Font>(&mut self, items: &[Item<'_, Message, Font>]) {
         self.is_open = true;
-        self.active_index = item::selected_index(items)
-            .filter(|&index| items[index].is_enabled())
-            .or_else(|| item::first_navigable_index(items));
+        self.active_index = item::selected_index(items).filter(|&index| items[index].is_enabled());
         self.scroll_offset = 0.0;
         self.scroll_drag = None;
         self.needs_initial_scroll = true;
+        self.pointer_in_menu = false;
         self.metrics_dirty = true;
         self.typeahead.clear();
     }
@@ -358,6 +360,7 @@ impl State {
         self.scroll_offset = 0.0;
         self.scroll_drag = None;
         self.needs_initial_scroll = false;
+        self.pointer_in_menu = false;
         self.metrics.clear();
         self.metrics_dirty = true;
         self.typeahead.clear();
@@ -736,8 +739,22 @@ impl<Message: Clone> DropdownOverlay<'_, '_, Message> {
                 if let Some(position) = position {
                     let hit = menu::hit_test(&self.state.metrics, &menu, position);
                     let next = match hit {
-                        Hit::Row(index) if self.items[index].is_enabled() => Some(index),
-                        Hit::Row(_) | Hit::Chrome | Hit::Outside => None,
+                        Hit::Row(index) => {
+                            self.state.pointer_in_menu = true;
+                            self.items[index].is_enabled().then_some(index)
+                        }
+                        Hit::Chrome => {
+                            self.state.pointer_in_menu = true;
+                            None
+                        }
+                        Hit::Outside => {
+                            if self.state.pointer_in_menu {
+                                self.state.pointer_in_menu = false;
+                                None
+                            } else {
+                                self.state.active_index
+                            }
+                        }
                     };
                     if next != self.state.active_index {
                         self.state.active_index = next;
@@ -747,7 +764,10 @@ impl<Message: Clone> DropdownOverlay<'_, '_, Message> {
                 }
             }
             Event::Mouse(mouse::Event::CursorLeft) => {
-                if self.state.scroll_drag.is_none() && self.state.active_index.take().is_some() {
+                if self.state.scroll_drag.is_none()
+                    && std::mem::take(&mut self.state.pointer_in_menu)
+                    && self.state.active_index.take().is_some()
+                {
                     self.state.typeahead.clear();
                     shell.request_redraw();
                 }

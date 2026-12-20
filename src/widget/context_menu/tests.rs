@@ -37,16 +37,25 @@ fn metrics(max_height: f32) -> Metrics {
     }
 }
 
-fn opened(items: &[Item<'_, Message>], at: Point) -> State {
+fn opened(_items: &[Item<'_, Message>], at: Point) -> State {
     let mut state = State::new();
-    state.open(at, items);
+    state.open(at);
     state
+}
+
+#[test]
+fn opening_leaves_no_active_item() {
+    let items = menu();
+    let state = opened(&items, Point::ORIGIN);
+    assert!(state.active_path.is_empty());
 }
 
 #[test]
 fn keyboard_navigation_skips_separators_and_disabled_items() {
     let items = menu();
     let mut state = opened(&items, Point::ORIGIN);
+
+    state.move_next(&items);
     assert_eq!(state.active_path, vec![0]);
 
     state.move_next(&items);
@@ -74,6 +83,7 @@ fn keyboard_navigation_starts_from_ends_when_none_is_active() {
 fn keyboard_navigation_enters_and_leaves_submenus() {
     let items = menu();
     let mut state = opened(&items, Point::ORIGIN);
+    state.move_next(&items);
     state.move_next(&items);
     state.enter_submenu(&items);
     assert_eq!(state.active_path, vec![3, 0]);
@@ -677,6 +687,7 @@ fn typeahead_space_extends_active_query_in_submenu() {
 fn space_confirms_action_when_typeahead_is_idle() {
     let items = typeahead_menu();
     let mut state = opened(&items, Point::new(10.0, 10.0));
+    state.move_next(&items);
     let t0 = Instant::now();
 
     let messages = send_key(
@@ -731,7 +742,7 @@ fn typeahead_ignores_disallowed_modifiers() {
             t0,
             MAX_HEIGHT,
         );
-        assert_eq!(state.active_path, vec![0]);
+        assert!(state.active_path.is_empty());
     }
 
     send_key(
@@ -819,10 +830,21 @@ fn cursor_moving_outside_submenu_clears_leaf_focus_but_keeps_submenu_open() {
     let mut state = opened(&items, Point::new(10.0, 10.0));
     state.active_path = vec![3, 1];
     let menus = stack(&items, &state, &metrics(MAX_HEIGHT));
+    let submenu_row = item_bounds(&menus[1], 1).center();
     let outside = Point::new(
         menus[1].bounds.x + menus[1].bounds.width + 50.0,
         menus[1].bounds.y,
     );
+
+    send_event(
+        &mut state,
+        &items,
+        &Event::Mouse(mouse::Event::CursorMoved {
+            position: submenu_row,
+        }),
+        mouse::Cursor::Available(submenu_row),
+    );
+    assert_eq!(state.active_path, vec![3, 1]);
 
     send_event(
         &mut state,
@@ -837,6 +859,15 @@ fn cursor_moving_outside_submenu_clears_leaf_focus_but_keeps_submenu_open() {
 fn cursor_leaving_window_clears_leaf_focus_consistently() {
     let items = menu();
     let mut state = opened(&items, Point::new(10.0, 10.0));
+    let menus = stack(&items, &state, &metrics(MAX_HEIGHT));
+    let root_row = item_bounds(&menus[0], 0).center();
+
+    send_event(
+        &mut state,
+        &items,
+        &Event::Mouse(mouse::Event::CursorMoved { position: root_row }),
+        mouse::Cursor::Available(root_row),
+    );
     assert_eq!(state.active_path, vec![0]);
 
     send_event(
@@ -848,6 +879,18 @@ fn cursor_leaving_window_clears_leaf_focus_consistently() {
     assert_eq!(state.active_path, Vec::<usize>::new());
 
     state.active_path = vec![3, 0];
+    let menus = stack(&items, &state, &metrics(MAX_HEIGHT));
+    let submenu_row = item_bounds(&menus[1], 0).center();
+    send_event(
+        &mut state,
+        &items,
+        &Event::Mouse(mouse::Event::CursorMoved {
+            position: submenu_row,
+        }),
+        mouse::Cursor::Available(submenu_row),
+    );
+    assert_eq!(state.active_path, vec![3, 0]);
+
     send_event(
         &mut state,
         &items,
@@ -855,4 +898,34 @@ fn cursor_leaving_window_clears_leaf_focus_consistently() {
         mouse::Cursor::Unavailable,
     );
     assert_eq!(state.active_path, vec![3]);
+}
+
+#[test]
+fn cursor_moving_outside_before_entering_preserves_keyboard_focus() {
+    let items = menu();
+    let mut state = opened(&items, Point::new(10.0, 10.0));
+    state.move_next(&items);
+    assert_eq!(state.active_path, vec![0]);
+
+    let menus = stack(&items, &state, &metrics(MAX_HEIGHT));
+    let outside = Point::new(
+        menus[0].bounds.x + menus[0].bounds.width + 50.0,
+        menus[0].bounds.y,
+    );
+
+    send_event(
+        &mut state,
+        &items,
+        &Event::Mouse(mouse::Event::CursorMoved { position: outside }),
+        mouse::Cursor::Available(outside),
+    );
+    assert_eq!(state.active_path, vec![0]);
+
+    send_event(
+        &mut state,
+        &items,
+        &Event::Mouse(mouse::Event::CursorLeft),
+        mouse::Cursor::Unavailable,
+    );
+    assert_eq!(state.active_path, vec![0]);
 }

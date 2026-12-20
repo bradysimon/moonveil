@@ -61,11 +61,11 @@ fn open_overlay(widget: &mut Dropdown<'_, Message, ()>, tree: &mut Tree) {
 }
 
 #[test]
-fn opening_selects_first_enabled_action() {
+fn opening_without_selection_leaves_no_active_item() {
     let items = menu();
     let mut state = State::new();
     state.open(&items);
-    assert_eq!(state.active_index, Some(1));
+    assert_eq!(state.active_index, None);
 }
 
 #[test]
@@ -73,6 +73,8 @@ fn keyboard_navigation_skips_headers_separators_and_disabled_items() {
     let items = menu();
     let mut state = State::new();
     state.open(&items);
+    state.move_next(&items);
+    assert_eq!(state.active_index, Some(1));
     state.move_next(&items);
     assert_eq!(state.active_index, Some(4));
     state.move_next(&items);
@@ -232,7 +234,7 @@ fn opening_activates_selected_item() {
 }
 
 #[test]
-fn opening_falls_back_to_first_enabled_when_selected_is_disabled() {
+fn opening_leaves_no_active_item_when_selected_is_disabled() {
     let items = vec![
         item("One", Message::One),
         item("Two", Message::Two).disabled(true).selected(true),
@@ -240,7 +242,7 @@ fn opening_falls_back_to_first_enabled_when_selected_is_disabled() {
     ];
     let mut state = State::new();
     state.open(&items);
-    assert_eq!(state.active_index, Some(0));
+    assert_eq!(state.active_index, None);
 }
 
 #[test]
@@ -304,34 +306,26 @@ fn opening_overlay_scrolls_to_selected_item_once() {
 }
 
 /// Should a dropdown open with a selected item that's disabled,
-/// we don't want to scroll to it since it's not the focused item.
+/// we don't want to scroll to it since it's not focused.
 #[test]
-fn opening_overlay_keeps_active_row_visible_when_selected_is_disabled() {
+fn opening_overlay_does_not_scroll_to_disabled_selected_item() {
     let max_height = 120.0;
-    for active_index in [Some(0), Some(10), None] {
-        let base = iced_widget::Space::new().width(120.0).height(24.0);
-        let mut widget: Dropdown<'_, Message, ()> = dropdown(base, move || {
-            (0..20).map(move |index| {
-                item(format!("Item {index}"), Message::One)
-                    .disabled(Some(index) != active_index)
-                    .selected(index == 19)
-            })
+    let base = iced_widget::Space::new().width(120.0).height(24.0);
+    let mut widget: Dropdown<'_, Message, ()> = dropdown(base, || {
+        (0..20).map(|index| {
+            item(format!("Item {index}"), Message::One)
+                .disabled(index == 19)
+                .selected(index == 19)
         })
-        .max_height(max_height)
-        .is_open(true);
-        let mut tree = Tree::new(&widget);
-        open_overlay(&mut widget, &mut tree);
+    })
+    .max_height(max_height)
+    .is_open(true);
+    let mut tree = Tree::new(&widget);
+    open_overlay(&mut widget, &mut tree);
 
-        let state = tree.state.downcast_ref::<State>();
-        assert_eq!(state.active_index, active_index);
-        if let Some(index) = active_index {
-            let menu = layout_scrolled(&state.metrics, state.scroll_offset, max_height);
-            let row = item_bounds(&state.metrics, index, &menu);
-            assert_eq!(row.intersection(&content_bounds(&menu)), Some(row));
-        } else {
-            assert_eq!(state.scroll_offset, 0.0);
-        }
-    }
+    let state = tree.state.downcast_ref::<State>();
+    assert_eq!(state.active_index, None);
+    assert_eq!(state.scroll_offset, 0.0);
 }
 
 #[test]
@@ -883,6 +877,7 @@ fn typeahead_skips_sections_separators_and_disabled_items() {
 fn typeahead_is_prefix_only_and_keeps_selection_on_miss() {
     let items = typeahead_items();
     let mut state = opened_state(&items);
+    state.move_next(&items);
     let t0 = Instant::now();
 
     assert!(!state.typeahead(&items, "v", t0));
@@ -923,6 +918,7 @@ fn typeahead_space_extends_active_query() {
 fn space_confirms_active_item_when_typeahead_is_idle() {
     let items = typeahead_items();
     let mut state = opened_state(&items);
+    state.move_next(&items);
     let t0 = Instant::now();
 
     let messages = send_key(
@@ -983,7 +979,7 @@ fn typeahead_ignores_disallowed_modifiers() {
             t0,
             MAX_HEIGHT,
         );
-        assert_eq!(state.active_index, Some(1));
+        assert_eq!(state.active_index, None);
     }
 
     send_key(
@@ -1113,9 +1109,18 @@ fn cursor_moving_directly_outside_clears_active_item() {
 }
 
 #[test]
-fn cursor_leaving_window_clears_active_item() {
+fn cursor_leaving_window_clears_active_item_after_entering_menu() {
     let items = menu();
     let mut state = opened_state(&items);
+    let menu = layout_menu(&state.metrics, 120.0, MenuWidth::Fixed(TEST_WIDTH));
+    let row = item_bounds(&state.metrics, 1, &menu).center();
+
+    send_event(
+        &mut state,
+        &items,
+        &Event::Mouse(mouse::Event::CursorMoved { position: row }),
+        mouse::Cursor::Available(row),
+    );
     assert_eq!(state.active_index, Some(1));
 
     send_event(
@@ -1125,6 +1130,77 @@ fn cursor_leaving_window_clears_active_item() {
         mouse::Cursor::Unavailable,
     );
     assert_eq!(state.active_index, None);
+}
+
+/// We should preserve the focus of the selected item until the cursor enters the menu.
+/// Helps make it clear which item is selected for keyboard navigation.
+#[test]
+fn cursor_moving_outside_before_entering_preserves_selected_focus() {
+    let items = vec![
+        item("One", Message::One),
+        item("Two", Message::Two).selected(true),
+        item("Three", Message::Three),
+    ];
+    let mut state = opened_state(&items);
+    assert_eq!(state.active_index, Some(1));
+
+    let menu = layout_menu(&state.metrics, 120.0, MenuWidth::Fixed(TEST_WIDTH));
+    let on_trigger = trigger(120.0).center();
+    let row = item_bounds(&state.metrics, 2, &menu).center();
+    let outside = Point::new(menu.bounds.x + menu.bounds.width + 50.0, menu.bounds.y);
+
+    send_event(
+        &mut state,
+        &items,
+        &Event::Mouse(mouse::Event::CursorMoved {
+            position: on_trigger,
+        }),
+        mouse::Cursor::Available(on_trigger),
+    );
+    assert_eq!(state.active_index, Some(1));
+
+    send_event(
+        &mut state,
+        &items,
+        &Event::Mouse(mouse::Event::CursorLeft),
+        mouse::Cursor::Unavailable,
+    );
+    assert_eq!(state.active_index, Some(1));
+
+    send_event(
+        &mut state,
+        &items,
+        &Event::Mouse(mouse::Event::CursorMoved { position: row }),
+        mouse::Cursor::Available(row),
+    );
+    assert_eq!(state.active_index, Some(2));
+
+    send_event(
+        &mut state,
+        &items,
+        &Event::Mouse(mouse::Event::CursorMoved { position: outside }),
+        mouse::Cursor::Available(outside),
+    );
+    assert_eq!(state.active_index, None);
+}
+
+#[test]
+fn cursor_moving_outside_before_entering_preserves_keyboard_focus() {
+    let items = menu();
+    let mut state = opened_state(&items);
+    state.move_next(&items);
+    assert_eq!(state.active_index, Some(1));
+
+    let menu = layout_menu(&state.metrics, 120.0, MenuWidth::Fixed(TEST_WIDTH));
+    let outside = Point::new(menu.bounds.x + menu.bounds.width + 50.0, menu.bounds.y);
+
+    send_event(
+        &mut state,
+        &items,
+        &Event::Mouse(mouse::Event::CursorMoved { position: outside }),
+        mouse::Cursor::Available(outside),
+    );
+    assert_eq!(state.active_index, Some(1));
 }
 
 #[test]

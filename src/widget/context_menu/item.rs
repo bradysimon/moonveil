@@ -92,10 +92,6 @@ impl<'a, Message> Item<'a, Message> {
     }
 }
 
-pub(super) fn first_navigable_path<Message>(items: &[Item<'_, Message>]) -> Option<Vec<usize>> {
-    first_navigable_index(items).map(|index| vec![index])
-}
-
 pub(super) fn first_navigable_index<Message>(items: &[Item<'_, Message>]) -> Option<usize> {
     items.iter().position(Item::is_enabled)
 }

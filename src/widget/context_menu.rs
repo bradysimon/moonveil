@@ -177,6 +177,8 @@ struct State {
     pending_safety_hover: Option<PendingSafetyHover>,
     /// Recent cursor positions in overlay coordinates, oldest first.
     pointer_trail: Vec<Point>,
+    /// Whether the pointer has entered a menu since opening or last leaving.
+    pointer_in_menu: bool,
     typeahead: Typeahead,
 }
 
@@ -205,13 +207,14 @@ impl State {
         Self::default()
     }
 
-    fn open<Message>(&mut self, position: Point, items: &[Item<'_, Message>]) {
+    fn open(&mut self, position: Point) {
         self.open_at = Some(position);
-        self.active_path = item::first_navigable_path(items).unwrap_or_default();
+        self.active_path.clear();
         self.scroll_offsets.clear();
         self.scroll_drag = None;
         self.pending_safety_hover = None;
         self.pointer_trail.clear();
+        self.pointer_in_menu = false;
         self.typeahead.clear();
     }
 
@@ -403,8 +406,7 @@ where
         if let Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Right)) = event
             && let Some(position) = cursor.position_over(layout.bounds())
         {
-            let items = self.items.resolve();
-            tree.state.downcast_mut::<State>().open(position, items);
+            tree.state.downcast_mut::<State>().open(position);
             shell.capture_event();
             shell.invalidate_overlay();
             shell.request_redraw();
@@ -570,6 +572,7 @@ impl<Message: Clone> ContextMenuOverlay<'_, '_, Message> {
 
                 match menu::path_at_position(&menus, position) {
                     Some(path) if path != self.state.active_path => {
+                        self.state.pointer_in_menu = true;
                         if from
                             .is_some_and(|from| menu::is_aiming_at_submenu(&menus, from, position))
                         {
@@ -579,15 +582,23 @@ impl<Message: Clone> ContextMenuOverlay<'_, '_, Message> {
                         }
                         shell.request_redraw();
                     }
-                    Some(_) => self.state.pending_safety_hover = None,
+                    Some(_) => {
+                        self.state.pointer_in_menu = true;
+                        self.state.pending_safety_hover = None;
+                    }
                     None => {
-                        let outside_path = menus
-                            .last()
-                            .map(|menu| menu.path.clone())
-                            .unwrap_or_default();
-                        if outside_path != self.state.active_path {
-                            self.state.set_hover_path(outside_path);
-                            shell.request_redraw();
+                        if self.state.pointer_in_menu {
+                            self.state.pointer_in_menu = false;
+                            let outside_path = menus
+                                .last()
+                                .map(|menu| menu.path.clone())
+                                .unwrap_or_default();
+                            if outside_path != self.state.active_path {
+                                self.state.set_hover_path(outside_path);
+                                shell.request_redraw();
+                            } else {
+                                self.state.pending_safety_hover = None;
+                            }
                         } else {
                             self.state.pending_safety_hover = None;
                         }
@@ -595,7 +606,9 @@ impl<Message: Clone> ContextMenuOverlay<'_, '_, Message> {
                 }
             }
             Event::Mouse(mouse::Event::CursorLeft) => {
-                if self.state.scroll_drag.is_none() {
+                if self.state.scroll_drag.is_none()
+                    && std::mem::take(&mut self.state.pointer_in_menu)
+                {
                     let outside_path = menus
                         .last()
                         .map(|menu| menu.path.clone())
@@ -670,7 +683,7 @@ impl<Message: Clone> ContextMenuOverlay<'_, '_, Message> {
 
                 if !menu::contains(&menus, position) {
                     if self.trigger.contains(position) {
-                        self.state.open(position - self.translation, self.items);
+                        self.state.open(position - self.translation);
                     } else {
                         self.state.close();
                     }

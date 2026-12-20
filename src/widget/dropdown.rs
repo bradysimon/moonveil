@@ -737,14 +737,19 @@ impl<Message: Clone> DropdownOverlay<'_, '_, Message> {
                     let hit = menu::hit_test(&self.state.metrics, &menu, position);
                     let next = match hit {
                         Hit::Row(index) if self.items[index].is_enabled() => Some(index),
-                        Hit::Row(_) | Hit::Chrome => None,
-                        Hit::Outside => self.state.active_index,
+                        Hit::Row(_) | Hit::Chrome | Hit::Outside => None,
                     };
                     if next != self.state.active_index {
                         self.state.active_index = next;
                         self.state.typeahead.clear();
                         shell.request_redraw();
                     }
+                }
+            }
+            Event::Mouse(mouse::Event::CursorLeft) => {
+                if self.state.scroll_drag.is_none() && self.state.active_index.take().is_some() {
+                    self.state.typeahead.clear();
+                    shell.request_redraw();
                 }
             }
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {

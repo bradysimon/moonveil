@@ -579,7 +579,33 @@ impl<Message: Clone> ContextMenuOverlay<'_, '_, Message> {
                         }
                         shell.request_redraw();
                     }
-                    _ => self.state.pending_safety_hover = None,
+                    Some(_) => self.state.pending_safety_hover = None,
+                    None => {
+                        let outside_path = menus
+                            .last()
+                            .map(|menu| menu.path.clone())
+                            .unwrap_or_default();
+                        if outside_path != self.state.active_path {
+                            self.state.set_hover_path(outside_path);
+                            shell.request_redraw();
+                        } else {
+                            self.state.pending_safety_hover = None;
+                        }
+                    }
+                }
+            }
+            Event::Mouse(mouse::Event::CursorLeft) => {
+                if self.state.scroll_drag.is_none() {
+                    let outside_path = menus
+                        .last()
+                        .map(|menu| menu.path.clone())
+                        .unwrap_or_default();
+                    if outside_path != self.state.active_path {
+                        self.state.set_hover_path(outside_path);
+                        shell.request_redraw();
+                    } else {
+                        self.state.pending_safety_hover = None;
+                    }
                 }
             }
             Event::Window(window::Event::RedrawRequested(now)) => {

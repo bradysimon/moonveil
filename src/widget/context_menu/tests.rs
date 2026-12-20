@@ -762,3 +762,97 @@ fn typeahead_scrolls_matched_submenu_item_into_view() {
     assert_eq!(state.active_path, vec![0, 19]);
     assert!(state.scroll_offsets.get(1).copied().unwrap_or(0.0) > 0.0);
 }
+
+fn send_event(
+    state: &mut State,
+    items: &[Item<'_, Message>],
+    event: &Event,
+    cursor: mouse::Cursor,
+) {
+    let class = <Theme as Catalog>::default();
+    let mut overlay = ContextMenuOverlay {
+        state,
+        items,
+        width: DEFAULT_WIDTH,
+        max_height: MAX_HEIGHT,
+        translation: Vector::ZERO,
+        trigger: Rectangle::with_size(Size::new(800.0, 600.0)),
+        class: &class,
+        window: Size::new(800.0, 600.0),
+    };
+    let mut bus = iced_core::shell::Bus::default();
+    let mut shell = Shell::new(&window::Headless, iced_core::shell::Waker::noop(), &mut bus);
+    overlay.handle_event_at(event, cursor, &mut shell, Instant::now());
+}
+
+#[test]
+fn cursor_moving_directly_outside_root_menu_clears_focus() {
+    let items = menu();
+    let mut state = opened(&items, Point::new(10.0, 10.0));
+    let menus = stack(&items, &state, &metrics(MAX_HEIGHT));
+    let row = item_bounds(&menus[0], 0).center();
+    let outside = Point::new(
+        menus[0].bounds.x + menus[0].bounds.width + 50.0,
+        menus[0].bounds.y,
+    );
+
+    send_event(
+        &mut state,
+        &items,
+        &Event::Mouse(mouse::Event::CursorMoved { position: row }),
+        mouse::Cursor::Available(row),
+    );
+    assert_eq!(state.active_path, vec![0]);
+
+    send_event(
+        &mut state,
+        &items,
+        &Event::Mouse(mouse::Event::CursorMoved { position: outside }),
+        mouse::Cursor::Available(outside),
+    );
+    assert_eq!(state.active_path, Vec::<usize>::new());
+}
+
+#[test]
+fn cursor_moving_outside_submenu_clears_leaf_focus_but_keeps_submenu_open() {
+    let items = menu();
+    let mut state = opened(&items, Point::new(10.0, 10.0));
+    state.active_path = vec![3, 1];
+    let menus = stack(&items, &state, &metrics(MAX_HEIGHT));
+    let outside = Point::new(
+        menus[1].bounds.x + menus[1].bounds.width + 50.0,
+        menus[1].bounds.y,
+    );
+
+    send_event(
+        &mut state,
+        &items,
+        &Event::Mouse(mouse::Event::CursorMoved { position: outside }),
+        mouse::Cursor::Available(outside),
+    );
+    assert_eq!(state.active_path, vec![3]);
+}
+
+#[test]
+fn cursor_leaving_window_clears_leaf_focus_consistently() {
+    let items = menu();
+    let mut state = opened(&items, Point::new(10.0, 10.0));
+    assert_eq!(state.active_path, vec![0]);
+
+    send_event(
+        &mut state,
+        &items,
+        &Event::Mouse(mouse::Event::CursorLeft),
+        mouse::Cursor::Unavailable,
+    );
+    assert_eq!(state.active_path, Vec::<usize>::new());
+
+    state.active_path = vec![3, 0];
+    send_event(
+        &mut state,
+        &items,
+        &Event::Mouse(mouse::Event::CursorLeft),
+        mouse::Cursor::Unavailable,
+    );
+    assert_eq!(state.active_path, vec![3]);
+}

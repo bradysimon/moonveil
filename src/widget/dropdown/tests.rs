@@ -1064,6 +1064,69 @@ fn select_marks_selected_option_and_publishes_option_message() {
     assert_eq!(items[2].message(), Some(&Choice::Gamma));
 }
 
+fn send_event(
+    state: &mut State,
+    items: &[Item<'_, Message>],
+    event: &Event,
+    cursor: mouse::Cursor,
+) {
+    let class = <Theme as menu::Catalog>::default();
+    let mut overlay = DropdownOverlay {
+        state,
+        items,
+        menu_width: MenuWidth::Fixed(TEST_WIDTH),
+        max_height: MAX_HEIGHT,
+        offset: 4.0,
+        trigger: trigger(120.0),
+        on_close: None,
+        class: &class,
+        window: VIEWPORT,
+    };
+    let mut bus = iced_core::shell::Bus::default();
+    let mut shell = Shell::new(&window::Headless, iced_core::shell::Waker::noop(), &mut bus);
+    overlay.handle_event_at(event, cursor, &mut shell, Instant::now());
+}
+
+#[test]
+fn cursor_moving_directly_outside_clears_active_item() {
+    let items = menu();
+    let mut state = opened_state(&items);
+    let menu = layout_menu(&state.metrics, 120.0, MenuWidth::Fixed(TEST_WIDTH));
+    let row = item_bounds(&state.metrics, 4, &menu).center();
+    let outside = Point::new(menu.bounds.x + menu.bounds.width + 50.0, menu.bounds.y);
+
+    send_event(
+        &mut state,
+        &items,
+        &Event::Mouse(mouse::Event::CursorMoved { position: row }),
+        mouse::Cursor::Available(row),
+    );
+    assert_eq!(state.active_index, Some(4));
+
+    send_event(
+        &mut state,
+        &items,
+        &Event::Mouse(mouse::Event::CursorMoved { position: outside }),
+        mouse::Cursor::Available(outside),
+    );
+    assert_eq!(state.active_index, None);
+}
+
+#[test]
+fn cursor_leaving_window_clears_active_item() {
+    let items = menu();
+    let mut state = opened_state(&items);
+    assert_eq!(state.active_index, Some(1));
+
+    send_event(
+        &mut state,
+        &items,
+        &Event::Mouse(mouse::Event::CursorLeft),
+        mouse::Cursor::Unavailable,
+    );
+    assert_eq!(state.active_index, None);
+}
+
 #[test]
 #[ignore]
 fn bench_auto_width_measurement() {

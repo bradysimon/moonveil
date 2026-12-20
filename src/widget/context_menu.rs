@@ -9,6 +9,7 @@ mod tests;
 
 use std::borrow::Cow;
 
+use super::typeahead::{self, Typeahead};
 use crate::{
     Element, Radii, Theme, icon,
     token::{Interaction, Surface},
@@ -31,12 +32,13 @@ pub use item::Item;
 use menu::{Level, Metrics};
 pub use shortcut::{Key, Shortcut};
 
-/// Creates a context menu around a base element and menu items.
-pub fn context_menu<'a, Message, Renderer>(
+/// Creates a context menu around a base element and lazily built menu items.
+pub fn context_menu<'a, Items, Message, Renderer>(
     base: impl iced_core::Widget<Message, crate::Theme, Renderer> + 'a,
-    items: impl IntoIterator<Item = Item<'a, Message>>,
+    items: impl FnOnce() -> Items + 'a,
 ) -> ContextMenu<'a, Message, Renderer>
 where
+    Items: IntoIterator<Item = Item<'a, Message>>,
     Message: Clone + 'a,
     Renderer: text::Renderer + svg::Renderer + 'a,
 {
@@ -81,6 +83,24 @@ pub fn separator<Message>() -> Item<'static, Message> {
     Item::Separator
 }
 
+enum MenuItems<'a, Message> {
+    Ready(Vec<Item<'a, Message>>),
+    Lazy(Option<Box<dyn FnOnce() -> Vec<Item<'a, Message>> + 'a>>),
+}
+
+impl<'a, Message> MenuItems<'a, Message> {
+    fn resolve(&mut self) -> &[Item<'a, Message>] {
+        if let Self::Lazy(builder) = self {
+            let items = builder.take().map_or_else(Vec::new, |build| build());
+            *self = Self::Ready(items);
+        }
+        match self {
+            Self::Ready(items) => items,
+            Self::Lazy(_) => unreachable!(),
+        }
+    }
+}
+
 /// A widget that opens a context menu when its base content is right-clicked.
 pub struct ContextMenu<'a, Message, Renderer = iced_widget::Renderer>
 where
@@ -88,7 +108,7 @@ where
     Renderer: text::Renderer + svg::Renderer + 'a,
 {
     base: Element<'a, Message, Renderer>,
-    items: Vec<Item<'a, Message>>,
+    items: MenuItems<'a, Message>,
     width: f32,
     max_height: f32,
     class: <Theme as Catalog>::Class<'a>,
@@ -99,14 +119,19 @@ where
     Message: Clone + 'a,
     Renderer: text::Renderer + svg::Renderer + 'a,
 {
-    /// Creates a context menu around a base element and menu items.
-    pub fn new(
+    /// Creates a context menu around a base element and lazily built menu items.
+    ///
+    /// The `items` closure is only evaluated when the menu opens or while it is open.
+    pub fn new<Items>(
         base: impl iced_core::Widget<Message, crate::Theme, Renderer> + 'a,
-        items: impl IntoIterator<Item = Item<'a, Message>>,
-    ) -> Self {
+        items: impl FnOnce() -> Items + 'a,
+    ) -> Self
+    where
+        Items: IntoIterator<Item = Item<'a, Message>>,
+    {
         Self {
             base: iced_core::Widget::_boxed(base),
-            items: items.into_iter().collect(),
+            items: MenuItems::Lazy(Some(Box::new(move || items().into_iter().collect()))),
             width: DEFAULT_WIDTH,
             max_height: MAX_HEIGHT,
             class: <Theme as Catalog>::default(),
@@ -152,6 +177,7 @@ struct State {
     pending_safety_hover: Option<PendingSafetyHover>,
     /// Recent cursor positions in overlay coordinates, oldest first.
     pointer_trail: Vec<Point>,
+    typeahead: Typeahead,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -186,6 +212,7 @@ impl State {
         self.scroll_drag = None;
         self.pending_safety_hover = None;
         self.pointer_trail.clear();
+        self.typeahead.clear();
     }
 
     fn close(&mut self) {
@@ -197,11 +224,13 @@ impl State {
     }
 
     fn move_next<Message>(&mut self, items: &[Item<'_, Message>]) {
+        self.typeahead.clear();
         item::move_active(items, &mut self.active_path, 1);
         self.pending_safety_hover = None;
     }
 
     fn move_previous<Message>(&mut self, items: &[Item<'_, Message>]) {
+        self.typeahead.clear();
         item::move_active(items, &mut self.active_path, -1);
         self.pending_safety_hover = None;
     }
@@ -216,6 +245,7 @@ impl State {
         if let Some(index) = item::first_navigable_index(children) {
             self.active_path.push(index);
             self.pending_safety_hover = None;
+            self.typeahead.clear();
         }
     }
 
@@ -223,12 +253,45 @@ impl State {
         if self.active_path.len() > 1 {
             self.active_path.pop();
             self.pending_safety_hover = None;
+            self.typeahead.clear();
         }
     }
 
     fn set_hover_path(&mut self, path: Vec<usize>) {
         self.active_path = path;
         self.pending_safety_hover = None;
+        self.typeahead.clear();
+    }
+
+    fn typeahead<Message>(
+        &mut self,
+        items: &[Item<'_, Message>],
+        input: &str,
+        now: Instant,
+    ) -> bool {
+        let (current_items, current_index) = match item::active_level(items, &self.active_path) {
+            Some((current_items, current_index)) => (current_items, Some(current_index)),
+            None if self.active_path.is_empty() => (items, None),
+            None => return false,
+        };
+
+        let Some(index) = self.typeahead.push(
+            current_items,
+            current_index,
+            input,
+            now,
+            Item::enabled_title,
+        ) else {
+            return false;
+        };
+
+        if let Some(last) = self.active_path.last_mut() {
+            *last = index;
+        } else {
+            self.active_path.push(index);
+        }
+        self.pending_safety_hover = None;
+        true
     }
 
     /// Records a cursor position and returns the oldest one in the trail, if any.
@@ -270,6 +333,7 @@ impl State {
 
         if let Some(pending) = self.pending_safety_hover.take() {
             self.active_path = pending.path;
+            self.typeahead.clear();
         }
         SafetyHoverAdvance::Activated
     }
@@ -336,24 +400,14 @@ where
             return;
         }
 
-        match event {
-            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Right)) => {
-                if let Some(position) = cursor.position_over(layout.bounds()) {
-                    tree.state
-                        .downcast_mut::<State>()
-                        .open(position, &self.items);
-                    shell.capture_event();
-                    shell.invalidate_overlay();
-                    shell.request_redraw();
-                }
-            }
-            Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. }) => {
-                if let Some(message) = item::shortcut_message(&self.items, key, *modifiers) {
-                    shell.publish(message.clone());
-                    shell.capture_event();
-                }
-            }
-            _ => {}
+        if let Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Right)) = event
+            && let Some(position) = cursor.position_over(layout.bounds())
+        {
+            let items = self.items.resolve();
+            tree.state.downcast_mut::<State>().open(position, items);
+            shell.capture_event();
+            shell.invalidate_overlay();
+            shell.request_redraw();
         }
     }
 
@@ -424,9 +478,10 @@ where
             );
         }
 
+        let items = self.items.resolve();
         let overlay = ContextMenuOverlay {
             state,
-            items: &self.items,
+            items,
             width: self.width,
             max_height: self.max_height,
             translation,
@@ -478,12 +533,23 @@ impl<Message: Clone> ContextMenuOverlay<'_, '_, Message> {
         cursor: mouse::Cursor,
         shell: &mut Shell<'_, Message>,
     ) {
+        self.handle_event_at(event, cursor, shell, Instant::now());
+    }
+
+    fn handle_event_at(
+        &mut self,
+        event: &Event,
+        cursor: mouse::Cursor,
+        shell: &mut Shell<'_, Message>,
+        now: Instant,
+    ) {
         let metrics = self.metrics(self.viewport());
         let menus = menu::stack_mut(self.items, self.state, &metrics);
         let position = cursor.land().position();
 
         match event {
             Event::Mouse(mouse::Event::CursorMoved { .. }) => {
+                shell.capture_event();
                 let Some(position) = position else {
                     return;
                 };
@@ -496,7 +562,6 @@ impl<Message: Clone> ContextMenuOverlay<'_, '_, Message> {
                         menu,
                         position.y - drag.cursor_offset,
                     );
-                    shell.capture_event();
                     shell.request_redraw();
                     return;
                 }
@@ -514,11 +579,33 @@ impl<Message: Clone> ContextMenuOverlay<'_, '_, Message> {
                         }
                         shell.request_redraw();
                     }
-                    _ => self.state.pending_safety_hover = None,
+                    Some(_) => self.state.pending_safety_hover = None,
+                    None => {
+                        let outside_path = menus
+                            .last()
+                            .map(|menu| menu.path.clone())
+                            .unwrap_or_default();
+                        if outside_path != self.state.active_path {
+                            self.state.set_hover_path(outside_path);
+                            shell.request_redraw();
+                        } else {
+                            self.state.pending_safety_hover = None;
+                        }
+                    }
                 }
-
-                if menu::contains(&menus, position) {
-                    shell.capture_event();
+            }
+            Event::Mouse(mouse::Event::CursorLeft) => {
+                if self.state.scroll_drag.is_none() {
+                    let outside_path = menus
+                        .last()
+                        .map(|menu| menu.path.clone())
+                        .unwrap_or_default();
+                    if outside_path != self.state.active_path {
+                        self.state.set_hover_path(outside_path);
+                        shell.request_redraw();
+                    } else {
+                        self.state.pending_safety_hover = None;
+                    }
                 }
             }
             Event::Window(window::Event::RedrawRequested(now)) => {
@@ -592,7 +679,12 @@ impl<Message: Clone> ContextMenuOverlay<'_, '_, Message> {
 
                 shell.capture_event();
             }
-            Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. }) => {
+            Event::Keyboard(keyboard::Event::KeyPressed {
+                key,
+                modifiers,
+                text,
+                ..
+            }) => {
                 if let Some(message) = item::shortcut_message(self.items, key, *modifiers) {
                     shell.publish(message.clone());
                     self.state.close();
@@ -616,7 +708,7 @@ impl<Message: Clone> ContextMenuOverlay<'_, '_, Message> {
                         menu::ensure_active_visible(self.items, self.state, &metrics);
                     }
                     keyboard::Key::Named(key::Named::ArrowLeft) => self.state.leave_submenu(),
-                    keyboard::Key::Named(key::Named::Enter | key::Named::Space) => {
+                    keyboard::Key::Named(key::Named::Enter) => {
                         if let Some(message) =
                             item::active_message(self.items, &self.state.active_path)
                         {
@@ -627,7 +719,40 @@ impl<Message: Clone> ContextMenuOverlay<'_, '_, Message> {
                             menu::ensure_active_visible(self.items, self.state, &metrics);
                         }
                     }
-                    _ => return,
+                    keyboard::Key::Named(key::Named::Space)
+                        if typeahead::allows_modifiers(*modifiers) =>
+                    {
+                        if self.state.typeahead.is_active(now) {
+                            if self.state.typeahead(self.items, " ", now) {
+                                menu::ensure_active_visible(self.items, self.state, &metrics);
+                                shell.request_redraw();
+                            }
+                            shell.capture_event();
+                            return;
+                        }
+                        if let Some(message) =
+                            item::active_message(self.items, &self.state.active_path)
+                        {
+                            shell.publish(message.clone());
+                            self.state.close();
+                        } else {
+                            self.state.enter_submenu(self.items);
+                            menu::ensure_active_visible(self.items, self.state, &metrics);
+                        }
+                    }
+                    _ => {
+                        if typeahead::allows_modifiers(*modifiers)
+                            && let Some(text) = text.as_deref()
+                            && typeahead::is_printable(text)
+                        {
+                            if self.state.typeahead(self.items, text, now) {
+                                menu::ensure_active_visible(self.items, self.state, &metrics);
+                                shell.request_redraw();
+                            }
+                            shell.capture_event();
+                        }
+                        return;
+                    }
                 }
 
                 shell.capture_event();
@@ -661,11 +786,11 @@ where
 
     fn mouse_interaction(&self, cursor: mouse::Cursor, _renderer: &Renderer) -> mouse::Interaction {
         if self.state.scroll_drag.is_some() {
-            return mouse::Interaction::default();
+            return mouse::Interaction::Idle;
         }
 
         let Some(position) = cursor.position() else {
-            return mouse::Interaction::default();
+            return mouse::Interaction::Idle;
         };
 
         let menus = menu::stack(self.items, self.state, &self.metrics(self.viewport()));
@@ -674,10 +799,8 @@ where
             .is_some_and(|path| item::active_message(self.items, &path).is_some())
         {
             mouse::Interaction::Pointer
-        } else if menu::contains(&menus, position) {
-            mouse::Interaction::Idle
         } else {
-            mouse::Interaction::default()
+            mouse::Interaction::Idle
         }
     }
 

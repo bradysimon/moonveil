@@ -69,6 +69,7 @@ macro_rules! icon {
 
 icon!(close, r#"<path d="M18 6 6 18"/><path d="m6 6 12 12"/>"#);
 icon!(check, r#"<path d="M20 6 9 17l-5-5"/>"#);
+icon!(chevron_down, r#"<path d="m6 9 6 6 6-6"/>"#);
 icon!(chevron_right, r#"<path d="m9 18 6-6-6-6"/>"#);
 icon!(
     info,

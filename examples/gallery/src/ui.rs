@@ -7,7 +7,7 @@ use iced::{Alignment, Length};
 use moonveil::Widget;
 use moonveil::widget::text::TextExt as _;
 use moonveil::widget::{
-    Space, column, labeled, pick_list, row, rule, scrollable, svg, text, tooltip,
+    Space, column, dropdown, labeled, row, rule, scrollable, svg, text, tooltip,
 };
 use moonveil::{
     Color, Element, Theme, spacing,
@@ -138,18 +138,23 @@ pub(crate) fn workspace(gallery: &Gallery) -> impl Widget<Message> + '_ {
 }
 
 pub(crate) fn toolbar(gallery: &Gallery) -> impl Widget<Message> + '_ {
-    let theme_picker = pick_list(Some(gallery.theme_choice), ThemeChoice::ALL, |choice| {
-        choice.label().to_string()
-    })
-    .class(pick_list::Variant::Standard)
-    .on_select(Message::SelectTheme)
-    .width(220);
-    let rounding_picker = pick_list(Some(gallery.rounding), Rounding::ALL, |rounding| {
-        rounding.label().to_string()
-    })
-    .class(pick_list::Variant::Standard)
-    .on_select(Message::SelectRounding)
-    .width(140);
+    let theme_picker = dropdown::select(
+        gallery.theme_choice,
+        ThemeChoice::ALL,
+        |choice| choice.label(),
+        Message::SelectTheme,
+    )
+    .width(150.0)
+    .menu_width(dropdown::MenuWidth::MatchTrigger);
+
+    let rounding_picker = dropdown::select(
+        gallery.rounding,
+        Rounding::ALL,
+        |rounding| rounding.label(),
+        Message::SelectRounding,
+    )
+    .width(150.0)
+    .menu_width(dropdown::MenuWidth::MatchTrigger);
 
     container(
         row![

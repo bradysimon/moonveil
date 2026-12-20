@@ -24,7 +24,8 @@ pub enum Item<'a, Message> {
 }
 
 impl<'a, Message> Item<'a, Message> {
-    /// Adds a keyboard shortcut to an action item.
+    /// Adds a keyboard shortcut hint to an action item that will
+    /// trigger the action while the context menu is open.
     #[must_use]
     pub fn shortcut(mut self, shortcut: Shortcut) -> Self {
         if let Self::Action {
@@ -55,6 +56,10 @@ impl<'a, Message> Item<'a, Message> {
             Self::Action { title, .. } | Self::Submenu { title, .. } => Some(title.as_ref()),
             Self::Separator => None,
         }
+    }
+
+    pub(super) fn enabled_title(&self) -> Option<&str> {
+        self.is_enabled().then(|| self.title()).flatten()
     }
 
     pub(super) fn is_enabled(&self) -> bool {

@@ -100,6 +100,32 @@ impl std::fmt::Display for Environment {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Region {
+    UsEast,
+    UsWest,
+    EuCentral,
+    ApNortheast,
+}
+
+impl Region {
+    pub const ALL: [Self; 4] = [
+        Self::UsEast,
+        Self::UsWest,
+        Self::EuCentral,
+        Self::ApNortheast,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::UsEast => "US East (Virginia)",
+            Self::UsWest => "US West (Oregon)",
+            Self::EuCentral => "EU Central (Frankfurt)",
+            Self::ApNortheast => "AP Northeast (Tokyo)",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PreviewTab {
     Overview,
     Activity,

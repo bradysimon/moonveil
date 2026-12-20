@@ -140,24 +140,18 @@ fn action_menu_panel() -> impl Widget<Message> + 'static {
                 .class(text::Variant::Muted),
             rule::horizontal(1).class(rule::Variant::Subtle),
             row![
-                dropdown(
-                    dropdown::trigger("Release menu"),
-                    [
-                        dropdown::section("Release"),
-                        dropdown::item("Deploy preview", Message::Action),
-                        dropdown::item("Promote to staging", Message::Action),
-                        dropdown::separator(),
-                        dropdown::item("Rollback release", Message::Action),
-                    ],
-                ),
-                dropdown(
-                    dropdown::trigger("Configuration"),
-                    [
-                        dropdown::section("Environment"),
-                        dropdown::item("Edit variables", Message::Action),
-                        dropdown::item("View audit trail", Message::Action),
-                    ],
-                )
+                dropdown(dropdown::trigger("Release menu"), || [
+                    dropdown::section("Release"),
+                    dropdown::item("Deploy preview", Message::Action),
+                    dropdown::item("Promote to staging", Message::Action),
+                    dropdown::separator(),
+                    dropdown::item("Rollback release", Message::Action),
+                ]),
+                dropdown(dropdown::trigger("Configuration"), || [
+                    dropdown::section("Environment"),
+                    dropdown::item("Edit variables", Message::Action),
+                    dropdown::item("View audit trail", Message::Action),
+                ])
                 .class(dropdown::Variant::Subtle)
                 .menu_class(dropdown::menu::Variant::Subtle),
             ]

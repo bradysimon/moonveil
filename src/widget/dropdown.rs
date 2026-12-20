@@ -42,12 +42,15 @@ pub const PADDING: Padding = Padding {
     right: 8.0,
 };
 
-/// Creates a dropdown around a base element and menu items.
-pub fn dropdown<'a, Message, Renderer>(
+/// Creates a dropdown around a base element and lazily built menu items.
+///
+/// The `items` closure is only evaluated when the menu opens or while it is open.
+pub fn dropdown<'a, Items, Message, Renderer>(
     base: impl iced_core::Widget<Message, crate::Theme, Renderer> + 'a,
-    items: impl IntoIterator<Item = Item<'a, Message>>,
+    items: impl FnOnce() -> Items + 'a,
 ) -> Dropdown<'a, Message, Renderer>
 where
+    Items: IntoIterator<Item = Item<'a, Message>>,
     Message: Clone + 'a,
     Renderer: text::Renderer + svg::Renderer + 'a,
 {
@@ -56,15 +59,16 @@ where
 
 /// Creates a single-select dropdown whose trigger displays the selected option.
 ///
-/// Use [`select_maybe`] when there can initially be no selection.
+/// Menu items are built lazily when the dropdown opens. Use [`select_maybe`]
+/// when there can initially be no selection.
 pub fn select<'a, T, Label, Message, Renderer>(
-    selected: impl Borrow<T>,
-    options: impl IntoIterator<Item = T>,
-    label: impl Fn(&T) -> Label,
-    on_select: impl Fn(T) -> Message,
+    selected: impl Borrow<T> + 'a,
+    options: impl IntoIterator<Item = T> + 'a,
+    label: impl Fn(&T) -> Label + 'a,
+    on_select: impl Fn(T) -> Message + 'a,
 ) -> Dropdown<'a, Message, Renderer>
 where
-    T: PartialEq,
+    T: PartialEq + 'a,
     Label: IntoFragment<'a>,
     Message: Clone + 'a,
     Renderer: text::Renderer + svg::Renderer + 'a,
@@ -75,32 +79,35 @@ where
 /// Creates a single-select dropdown whose trigger displays the `selected` option,
 /// or a muted `placeholder` when no option is selected.
 ///
-/// Use [`select`] when an option is always selected.
+/// Menu items are built lazily when the dropdown opens. Use [`select`] when an
+/// option is always selected.
 pub fn select_maybe<'a, T, Label, Message, Renderer>(
-    selected: Option<impl Borrow<T>>,
+    selected: Option<impl Borrow<T> + 'a>,
     placeholder: impl IntoFragment<'a>,
-    options: impl IntoIterator<Item = T>,
-    label: impl Fn(&T) -> Label,
-    on_select: impl Fn(T) -> Message,
+    options: impl IntoIterator<Item = T> + 'a,
+    label: impl Fn(&T) -> Label + 'a,
+    on_select: impl Fn(T) -> Message + 'a,
 ) -> Dropdown<'a, Message, Renderer>
 where
-    T: PartialEq,
+    T: PartialEq + 'a,
     Label: IntoFragment<'a>,
     Message: Clone + 'a,
     Renderer: text::Renderer + svg::Renderer + 'a,
 {
-    let selected = selected.as_ref().map(Borrow::borrow);
-    let (content, is_placeholder) = match selected {
-        Some(selected) => (label(selected).into_fragment(), false),
+    let (content, is_placeholder) = match selected.as_ref() {
+        Some(selected) => (label(selected.borrow()).into_fragment(), false),
         None => (placeholder.into_fragment(), true),
     };
     let trigger = trigger::build(content, is_placeholder);
-    let items = options.into_iter().map(|option| {
-        let is_selected = selected.is_some_and(|selected| &option == selected);
-        item(label(&option).into_fragment(), on_select(option)).selected(is_selected)
-    });
 
-    dropdown(trigger, items)
+    dropdown(trigger, move || {
+        options.into_iter().map(move |option| {
+            let is_selected = selected
+                .as_ref()
+                .is_some_and(|selected| &option == selected.borrow());
+            item(label(&option).into_fragment(), on_select(option)).selected(is_selected)
+        })
+    })
 }
 
 /// Creates an enabled action item.
@@ -135,13 +142,31 @@ pub fn separator<Message>() -> Item<'static, Message> {
     Item::Separator
 }
 
+enum MenuItems<'a, Message> {
+    Ready(Vec<Item<'a, Message>>),
+    Lazy(Option<Box<dyn FnOnce() -> Vec<Item<'a, Message>> + 'a>>),
+}
+
+impl<'a, Message> MenuItems<'a, Message> {
+    fn resolve(&mut self) -> &[Item<'a, Message>] {
+        if let Self::Lazy(builder) = self {
+            let items = builder.take().map_or_else(Vec::new, |build| build());
+            *self = Self::Ready(items);
+        }
+        match self {
+            Self::Ready(items) => items,
+            Self::Lazy(_) => unreachable!(),
+        }
+    }
+}
+
 pub struct Dropdown<'a, Message, Renderer = iced_widget::Renderer>
 where
     Message: Clone + 'a,
     Renderer: text::Renderer + svg::Renderer + 'a,
 {
     base: Element<'a, Message, Renderer>,
-    items: Vec<Item<'a, Message>>,
+    items: MenuItems<'a, Message>,
     padding: Padding,
     width: Option<Length>,
     menu_width: MenuWidth,
@@ -161,14 +186,19 @@ where
     Message: Clone + 'a,
     Renderer: text::Renderer + svg::Renderer + 'a,
 {
-    /// Creates a dropdown around a base element and menu items.
-    pub fn new(
+    /// Creates a dropdown around a base element and lazily built menu items.
+    ///
+    /// The `items` closure is only evaluated when the menu opens or while it is open.
+    pub fn new<Items>(
         base: impl iced_core::Widget<Message, crate::Theme, Renderer> + 'a,
-        items: impl IntoIterator<Item = Item<'a, Message>>,
-    ) -> Self {
+        items: impl FnOnce() -> Items + 'a,
+    ) -> Self
+    where
+        Items: IntoIterator<Item = Item<'a, Message>>,
+    {
         Self {
             base: iced_core::Widget::_boxed(base),
-            items: items.into_iter().collect(),
+            items: MenuItems::Lazy(Some(Box::new(move || items().into_iter().collect()))),
             padding: PADDING,
             width: None,
             menu_width: MenuWidth::default(),
@@ -436,7 +466,8 @@ where
         if let Some(open) = self.is_open {
             let state = tree.state.downcast_mut::<State>();
             if open && !state.is_open {
-                state.open(&self.items);
+                let items = self.items.resolve();
+                state.open(items);
             } else if !open && state.is_open {
                 state.close();
             }
@@ -494,7 +525,8 @@ where
             )
             && cursor.is_over(layout.bounds())
         {
-            state.open(&self.items);
+            let items = self.items.resolve();
+            state.open(items);
             if let Some(message) = &self.on_open {
                 shell.publish(message.clone());
             }
@@ -613,10 +645,11 @@ where
                 window,
             );
         }
-        state.sync_metrics(&self.items, self.menu_width, renderer);
+        let items = self.items.resolve();
+        state.sync_metrics(items, self.menu_width, renderer);
         let overlay = DropdownOverlay {
             state,
-            items: &self.items,
+            items,
             menu_width: self.menu_width,
             max_height: self.max_height,
             offset: self.offset,

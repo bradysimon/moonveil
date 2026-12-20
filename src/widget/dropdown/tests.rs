@@ -268,7 +268,7 @@ fn scroll_offset_for_item_centers_selected_and_clamps_to_bounds() {
 fn layout_respects_trigger_length() {
     for (width, expected_width) in [(Length::Fixed(100.0), 120.0), (Length::Fill, 320.0)] {
         let base = iced_widget::Space::new().width(width).height(24.0);
-        let mut widget: Dropdown<'_, Message, ()> = dropdown(base, menu()).padding([6.0, 10.0]);
+        let mut widget: Dropdown<'_, Message, ()> = dropdown(base, menu).padding([6.0, 10.0]);
         let mut tree = Tree::new(&widget);
         widget.diff(&mut tree);
 
@@ -289,12 +289,12 @@ fn layout_respects_trigger_length() {
 
 #[test]
 fn opening_overlay_scrolls_to_selected_item_once() {
-    let items = (0..20)
-        .map(|index| item(format!("Item {index}"), Message::One).selected(index == 15))
-        .collect::<Vec<_>>();
     let base = iced_widget::Space::new().width(120.0).height(24.0);
-    let mut widget: Dropdown<'_, Message, ()> =
-        dropdown(base, items).max_height(120.0).is_open(true);
+    let mut widget: Dropdown<'_, Message, ()> = dropdown(base, || {
+        (0..20).map(|index| item(format!("Item {index}"), Message::One).selected(index == 15))
+    })
+    .max_height(120.0)
+    .is_open(true);
     let mut tree = Tree::new(&widget);
     open_overlay(&mut widget, &mut tree);
 
@@ -309,14 +309,16 @@ fn opening_overlay_scrolls_to_selected_item_once() {
 fn opening_overlay_keeps_active_row_visible_when_selected_is_disabled() {
     let max_height = 120.0;
     for active_index in [Some(0), Some(10), None] {
-        let items = (0..20).map(|index| {
-            item(format!("Item {index}"), Message::One)
-                .disabled(Some(index) != active_index)
-                .selected(index == 19)
-        });
         let base = iced_widget::Space::new().width(120.0).height(24.0);
-        let mut widget: Dropdown<'_, Message, ()> =
-            dropdown(base, items).max_height(max_height).is_open(true);
+        let mut widget: Dropdown<'_, Message, ()> = dropdown(base, move || {
+            (0..20).map(move |index| {
+                item(format!("Item {index}"), Message::One)
+                    .disabled(Some(index) != active_index)
+                    .selected(index == 19)
+            })
+        })
+        .max_height(max_height)
+        .is_open(true);
         let mut tree = Tree::new(&widget);
         open_overlay(&mut widget, &mut tree);
 
@@ -595,7 +597,7 @@ fn scrollable_auto_width_accounts_for_scrollbar_and_row_chrome() {
 fn dropdown_width_sets_trigger_width() {
     let base = iced_widget::Space::new().width(100.0).height(24.0);
     let mut widget: Dropdown<'_, Message, ()> =
-        dropdown(base, menu()).padding([6.0, 10.0]).width(100.0);
+        dropdown(base, menu).padding([6.0, 10.0]).width(100.0);
     let mut tree = Tree::new(&widget);
     widget.diff(&mut tree);
 
@@ -671,7 +673,10 @@ fn diff_refreshes_cached_metrics_when_items_change_while_open() {
         item("Three", Message::Three),
     ];
     let mut widget: Dropdown<'_, Message, ()> =
-        dropdown(iced_widget::Space::new().width(120.0).height(24.0), initial).is_open(true);
+        dropdown(iced_widget::Space::new().width(120.0).height(24.0), || {
+            initial
+        })
+        .is_open(true);
     let mut tree = Tree::new(&widget);
     open_overlay(&mut widget, &mut tree);
 
@@ -684,7 +689,10 @@ fn diff_refreshes_cached_metrics_when_items_change_while_open() {
     // Replace items while open: shorter list with a selected item.
     let updated = vec![item("Only", Message::One).selected(true)];
     let mut updated_widget: Dropdown<'_, Message, ()> =
-        dropdown(iced_widget::Space::new().width(120.0).height(24.0), updated).is_open(true);
+        dropdown(iced_widget::Space::new().width(120.0).height(24.0), || {
+            updated
+        })
+        .is_open(true);
     open_overlay(&mut updated_widget, &mut tree);
 
     let state = tree.state.downcast_ref::<State>();
@@ -1039,20 +1047,21 @@ fn select_marks_selected_option_and_publishes_option_message() {
         Choice::Gamma => "Gamma",
     };
 
-    let widget: Dropdown<'_, Choice, ()> = super::select(
+    let mut widget: Dropdown<'_, Choice, ()> = super::select(
         Choice::Beta,
         [Choice::Alpha, Choice::Beta, Choice::Gamma],
         label,
         |choice| choice,
     );
 
-    assert_eq!(widget.items.len(), 3);
-    assert!(!widget.items[0].is_selected());
-    assert!(widget.items[1].is_selected());
-    assert!(!widget.items[2].is_selected());
-    assert_eq!(widget.items[0].message(), Some(&Choice::Alpha));
-    assert_eq!(widget.items[1].message(), Some(&Choice::Beta));
-    assert_eq!(widget.items[2].message(), Some(&Choice::Gamma));
+    let items = widget.items.resolve();
+    assert_eq!(items.len(), 3);
+    assert!(!items[0].is_selected());
+    assert!(items[1].is_selected());
+    assert!(!items[2].is_selected());
+    assert_eq!(items[0].message(), Some(&Choice::Alpha));
+    assert_eq!(items[1].message(), Some(&Choice::Beta));
+    assert_eq!(items[2].message(), Some(&Choice::Gamma));
 }
 
 #[test]

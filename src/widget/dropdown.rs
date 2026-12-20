@@ -624,6 +624,7 @@ impl<Message: Clone> DropdownOverlay<'_, '_, Message> {
         let position = cursor.land().position();
         match event {
             Event::Mouse(mouse::Event::CursorMoved { .. }) => {
+                shell.capture_event();
                 if let Some(position) = position
                     && let Some(drag) = self.state.scroll_drag
                 {
@@ -631,7 +632,6 @@ impl<Message: Clone> DropdownOverlay<'_, '_, Message> {
                         &menu,
                         position.y - drag.cursor_offset,
                     );
-                    shell.capture_event();
                     shell.request_redraw();
                     return;
                 }
@@ -646,9 +646,6 @@ impl<Message: Clone> DropdownOverlay<'_, '_, Message> {
                         self.state.active_index = next;
                         self.state.typeahead.clear();
                         shell.request_redraw();
-                    }
-                    if hit != Hit::Outside {
-                        shell.capture_event();
                     }
                 }
             }
@@ -811,17 +808,16 @@ where
     fn mouse_interaction(&self, cursor: mouse::Cursor, _renderer: &Renderer) -> mouse::Interaction {
         let menu = self.menu();
         if self.state.scroll_drag.is_some() {
-            return mouse::Interaction::default();
+            return mouse::Interaction::Idle;
         }
 
         let Some(position) = cursor.position() else {
-            return mouse::Interaction::default();
+            return mouse::Interaction::Idle;
         };
 
         match menu::hit_test(&self.state.metrics, &menu, position) {
             Hit::Row(index) if self.items[index].message().is_some() => mouse::Interaction::Pointer,
-            Hit::Row(_) | Hit::Chrome => mouse::Interaction::Idle,
-            Hit::Outside => mouse::Interaction::default(),
+            _ => mouse::Interaction::Idle,
         }
     }
 

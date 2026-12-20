@@ -534,6 +534,7 @@ impl<Message: Clone> ContextMenuOverlay<'_, '_, Message> {
 
         match event {
             Event::Mouse(mouse::Event::CursorMoved { .. }) => {
+                shell.capture_event();
                 let Some(position) = position else {
                     return;
                 };
@@ -546,7 +547,6 @@ impl<Message: Clone> ContextMenuOverlay<'_, '_, Message> {
                         menu,
                         position.y - drag.cursor_offset,
                     );
-                    shell.capture_event();
                     shell.request_redraw();
                     return;
                 }
@@ -565,10 +565,6 @@ impl<Message: Clone> ContextMenuOverlay<'_, '_, Message> {
                         shell.request_redraw();
                     }
                     _ => self.state.pending_safety_hover = None,
-                }
-
-                if menu::contains(&menus, position) {
-                    shell.capture_event();
                 }
             }
             Event::Window(window::Event::RedrawRequested(now)) => {
@@ -749,11 +745,11 @@ where
 
     fn mouse_interaction(&self, cursor: mouse::Cursor, _renderer: &Renderer) -> mouse::Interaction {
         if self.state.scroll_drag.is_some() {
-            return mouse::Interaction::default();
+            return mouse::Interaction::Idle;
         }
 
         let Some(position) = cursor.position() else {
-            return mouse::Interaction::default();
+            return mouse::Interaction::Idle;
         };
 
         let menus = menu::stack(self.items, self.state, &self.metrics(self.viewport()));
@@ -762,10 +758,8 @@ where
             .is_some_and(|path| item::active_message(self.items, &path).is_some())
         {
             mouse::Interaction::Pointer
-        } else if menu::contains(&menus, position) {
-            mouse::Interaction::Idle
         } else {
-            mouse::Interaction::default()
+            mouse::Interaction::Idle
         }
     }
 

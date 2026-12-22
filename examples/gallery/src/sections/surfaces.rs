@@ -5,7 +5,7 @@ use iced::Length::Fill;
 use moonveil::Widget;
 use moonveil::widget::text::TextExt as _;
 use moonveil::widget::{column, row};
-use moonveil::widget::{container, text};
+use moonveil::widget::{container, split, text};
 use moonveil::{spacing, token::Intent};
 
 pub(super) fn surfaces() -> impl Widget<Message> + 'static {
@@ -89,6 +89,55 @@ pub(super) fn surfaces() -> impl Widget<Message> + 'static {
             .spacing(spacing::MD),
         )
         .boxed(),
+        panel(
+            column![
+                palette_heading("SPLIT DIVIDERS", "Resizable pane variants"),
+                row![
+                    split_sample(
+                        "Hairline",
+                        "Default · 1px",
+                        split::Axis::Horizontal,
+                        split::Variant::Hairline,
+                    ),
+                    split_sample(
+                        "Handle",
+                        "Pill grip",
+                        split::Axis::Horizontal,
+                        split::Variant::Handle,
+                    ),
+                    split_sample(
+                        "Track",
+                        "Recessed gutter",
+                        split::Axis::Horizontal,
+                        split::Variant::Track,
+                    ),
+                ]
+                .spacing(spacing::MD),
+                row![
+                    split_sample(
+                        "Ghost",
+                        "Reveal on hover",
+                        split::Axis::Horizontal,
+                        split::Variant::Ghost,
+                    ),
+                    split_sample(
+                        "Flat",
+                        "No chrome",
+                        split::Axis::Horizontal,
+                        split::Variant::Flat,
+                    ),
+                    split_sample(
+                        "Vertical",
+                        "Axis::Vertical",
+                        split::Axis::Vertical,
+                        split::Variant::Handle,
+                    ),
+                ]
+                .spacing(spacing::MD),
+            ]
+            .spacing(spacing::MD),
+        )
+        .boxed(),
     ])
 }
 
@@ -112,6 +161,65 @@ fn plane_swatch(
     .height(112)
 }
 
+fn split_sample(
+    title: &'static str,
+    detail: &'static str,
+    axis: split::Axis,
+    variant: split::Variant,
+) -> impl Widget<Message> + 'static {
+    let (start_label, end_label, min_pane) = match axis {
+        split::Axis::Horizontal => ("Start", "End", 40.0),
+        split::Axis::Vertical => ("Top", "Bottom", 28.0),
+    };
+
+    let pane = |label: &'static str, surface: container::Variant| {
+        container(
+            text(label)
+                .size(text::Size::Label)
+                .class(text::Variant::Muted),
+        )
+        .class(surface)
+        .center(Fill)
+    };
+
+    let frame = container(
+        split::split(
+            pane(start_label, container::Variant::Canvas),
+            pane(end_label, container::Variant::Sunken),
+        )
+        .axis(axis)
+        .class(variant)
+        .min_start(min_pane)
+        .min_end(min_pane)
+        .width(Fill)
+        .height(Fill),
+    )
+    .style(|theme| container::Style {
+        border: iced::Border {
+            color: theme.colors().borders.subtle.into(),
+            width: theme.appearance().border.hairline,
+            radius: theme.appearance().radius.sm.into(),
+        },
+        ..Default::default()
+    })
+    .padding(spacing::XS)
+    .width(Fill)
+    .height(104);
+
+    column![
+        row![
+            text(title).class(text::Variant::Primary),
+            text(detail)
+                .size(text::Size::Label)
+                .class(text::Variant::Muted),
+        ]
+        .spacing(spacing::SM)
+        .align_y(Alignment::Center),
+        frame,
+    ]
+    .spacing(spacing::XS)
+    .width(Fill)
+}
 fn surface_swatch(
     title: &'static str,
     detail: &'static str,

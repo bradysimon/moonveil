@@ -22,7 +22,7 @@ use iced_core::{
     layout, mouse, overlay,
     renderer::{self, Quad},
     svg,
-    text::{self, Text},
+    text::{self, Paragraph as _, Text},
     time::Instant,
     touch,
     widget::{Operation, Tree, tree},
@@ -970,24 +970,7 @@ fn draw_items<Message, Renderer>(
         );
 
         if let Some(shortcut) = shortcut {
-            renderer.fill_text(
-                Text {
-                    content: shortcut.to_string(),
-                    bounds: Size::new(TRAILING_CONTENT_WIDTH, bounds.height),
-                    size: Pixels(12.0),
-                    line_height,
-                    font,
-                    align_x: text::Alignment::Right,
-                    align_y: iced_core::alignment::Vertical::Center,
-                    shaping: text::Shaping::Basic,
-                    wrapping: text::Wrapping::None,
-                    ellipsis: text::Ellipsis::End,
-                    hint_factor: renderer.hint_factor(),
-                },
-                Point::new(right, bounds.center_y()),
-                trailing_color,
-                viewport,
-            );
+            draw_shortcut(renderer, shortcut, bounds, right, trailing_color, viewport);
         } else if is_submenu {
             // Lucide's chevron glyph leaves ~5px of transparent space on the right of its box.
             renderer.draw_svg(
@@ -1002,6 +985,127 @@ fn draw_items<Message, Renderer>(
             );
         }
     }
+}
+
+fn draw_shortcut<Renderer>(
+    renderer: &mut Renderer,
+    shortcut: Shortcut,
+    bounds: Rectangle,
+    right: f32,
+    color: Color,
+    viewport: Rectangle,
+) where
+    Renderer: text::Renderer + svg::Renderer,
+{
+    let Some(shortcut_viewport) = Rectangle {
+        x: right - TRAILING_CONTENT_WIDTH,
+        y: bounds.y,
+        width: TRAILING_CONTENT_WIDTH,
+        height: bounds.height,
+    }
+    .intersection(&viewport) else {
+        return;
+    };
+
+    let font = renderer.font();
+    let line_height = text::LineHeight::Relative(1.2);
+    let size = Pixels(12.0);
+    let parts = shortcut.parts();
+    let mut cursor_x = right;
+
+    for (index, part) in parts.iter().enumerate().rev() {
+        match *part {
+            shortcut::Part::Icon(icon) => {
+                let x = cursor_x - SHORTCUT_ICON_SIZE;
+                renderer.draw_svg(
+                    svg::Svg::new(icon.handle()).color(color),
+                    Rectangle {
+                        x,
+                        y: bounds.center_y() - SHORTCUT_ICON_SIZE / 2.0,
+                        width: SHORTCUT_ICON_SIZE,
+                        height: SHORTCUT_ICON_SIZE,
+                    },
+                    shortcut_viewport,
+                );
+                cursor_x = x;
+            }
+            shortcut::Part::Text(content) => {
+                let width = measure_shortcut_text_width(renderer, content, size, line_height);
+                renderer.fill_text(
+                    Text {
+                        content: content.to_string(),
+                        bounds: Size::new(width.ceil() + 1.0, bounds.height),
+                        size,
+                        line_height,
+                        font,
+                        align_x: text::Alignment::Right,
+                        align_y: iced_core::alignment::Vertical::Center,
+                        shaping: text::Shaping::Basic,
+                        wrapping: text::Wrapping::None,
+                        ellipsis: text::Ellipsis::None,
+                        hint_factor: renderer.hint_factor(),
+                    },
+                    Point::new(cursor_x, bounds.center_y()),
+                    color,
+                    shortcut_viewport,
+                );
+                cursor_x -= width;
+            }
+            shortcut::Part::Character(character) => {
+                let mut buf = [0u8; 4];
+                let content = character.encode_utf8(&mut buf);
+                let width = measure_shortcut_text_width(renderer, content, size, line_height);
+                renderer.fill_text(
+                    Text {
+                        content: content.to_string(),
+                        bounds: Size::new(width.ceil() + 1.0, bounds.height),
+                        size,
+                        line_height,
+                        font,
+                        align_x: text::Alignment::Right,
+                        align_y: iced_core::alignment::Vertical::Center,
+                        shaping: text::Shaping::Basic,
+                        wrapping: text::Wrapping::None,
+                        ellipsis: text::Ellipsis::None,
+                        hint_factor: renderer.hint_factor(),
+                    },
+                    Point::new(cursor_x, bounds.center_y()),
+                    color,
+                    shortcut_viewport,
+                );
+                cursor_x -= width;
+            }
+        }
+
+        if let Some(prev) = index.checked_sub(1).and_then(|prev| parts.get(prev))
+            && !matches!(part, shortcut::Part::Text("+"))
+            && !matches!(prev, shortcut::Part::Text("+"))
+        {
+            cursor_x -= SHORTCUT_PART_GAP;
+        }
+    }
+}
+
+fn measure_shortcut_text_width<Renderer: text::Renderer>(
+    renderer: &Renderer,
+    content: &str,
+    size: Pixels,
+    line_height: text::LineHeight,
+) -> f32 {
+    let paragraph = Renderer::Paragraph::with_text(Text {
+        content,
+        bounds: Size::INFINITE,
+        size,
+        line_height,
+        font: renderer.font(),
+        align_x: text::Alignment::Default,
+        align_y: iced_core::alignment::Vertical::Center,
+        shaping: text::Shaping::Basic,
+        wrapping: text::Wrapping::None,
+        ellipsis: text::Ellipsis::None,
+        hint_factor: renderer.hint_factor(),
+    });
+    paragraph.min_width()
 }
 
 /// The appearance of a context menu.

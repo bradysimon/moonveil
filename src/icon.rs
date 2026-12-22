@@ -71,6 +71,48 @@ icon!(close, r#"<path d="M18 6 6 18"/><path d="m6 6 12 12"/>"#);
 icon!(check, r#"<path d="M20 6 9 17l-5-5"/>"#);
 icon!(chevron_down, r#"<path d="m6 9 6 6 6-6"/>"#);
 icon!(chevron_right, r#"<path d="m9 18 6-6-6-6"/>"#);
+icon!(chevron_up, r#"<path d="m18 15-6-6-6 6"/>"#);
+icon!(
+    command,
+    r#"<path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/>"#
+);
+icon!(
+    option,
+    r#"<path d="M14 3h7"/><path d="M3 3h5.28a1 1 0 0 1 .948.684l5.544 16.632a1 1 0 0 0 .949.684H21"/>"#
+);
+icon!(
+    arrow_big_up,
+    r#"<path d="M9 19a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-6a1 1 0 0 1 1-1h3.293a.707.707 0 0 0 .5-1.207l-7.086-7.086a1 1 0 0 0-1.414 0l-7.086 7.086a.707.707 0 0 0 .5 1.207H8a1 1 0 0 1 1 1z"/>"#
+);
+icon!(
+    corner_down_left,
+    r#"<path d="M20 4v7a4 4 0 0 1-4 4H4"/><path d="m9 10-5 5 5 5"/>"#
+);
+icon!(
+    delete,
+    r#"<path d="M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"/><path d="m12 9 6 6"/><path d="m18 9-6 6"/>"#
+);
+icon!(
+    arrow_right_to_line,
+    r#"<path d="M17 12H3"/><path d="m11 18 6-6-6-6"/><path d="M21 5v14"/>"#
+);
+icon!(
+    space,
+    r#"<path d="M22 17v1c0 .5-.5 1-1 1H3c-.5 0-1-.5-1-1v-1"/>"#
+);
+icon!(arrow_up, r#"<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>"#);
+icon!(
+    arrow_down,
+    r#"<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>"#
+);
+icon!(
+    arrow_left,
+    r#"<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>"#
+);
+icon!(
+    arrow_right,
+    r#"<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>"#
+);
 icon!(
     info,
     r#"<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>"#

@@ -16,7 +16,7 @@ fn menu() -> Vec<Item<'static, Message>> {
             "More",
             [
                 item("Two", Message::Two),
-                item("Three", Message::Three).shortcut(Shortcut::command(Key::Character('k'))),
+                item("Three", Message::Three).shortcut(Shortcut::key('k').command()),
             ],
         ),
     ]
@@ -121,7 +121,7 @@ fn shortcuts_find_nested_enabled_actions() {
 fn shortcuts_ignore_disabled_actions() {
     let items = vec![
         item("Disabled", Message::One)
-            .shortcut(Shortcut::command(Key::Character('d')))
+            .shortcut(Shortcut::key('d').command())
             .disabled(true),
     ];
     let key = keyboard::Key::Character("d".into());
@@ -133,17 +133,62 @@ fn shortcuts_ignore_disabled_actions() {
 }
 
 #[test]
-fn shortcut_labels_do_not_repeat_the_platform_command_modifier() {
-    let label = Shortcut::shift_command(Key::Character('p')).to_string();
-    let command = if cfg!(target_os = "macos") {
-        "Cmd"
+fn shortcut_labels_use_deterministic_modifier_order() {
+    let label = Shortcut::key('p').command().shift().to_string();
+    let expected = if cfg!(target_os = "macos") {
+        "Cmd+Shift+P"
     } else {
-        "Ctrl"
+        "Ctrl+Shift+P"
     };
 
-    assert_eq!(label.matches(command).count(), 1);
-    assert!(label.contains("Shift+"));
-    assert!(label.ends_with("+P"));
+    assert_eq!(label, expected);
+
+    struct Formatted(Shortcut, bool);
+    impl std::fmt::Display for Formatted {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            self.0.format_for_platform(f, self.1)
+        }
+    }
+
+    let all = Shortcut::key('k').shift().alt().control().logo();
+    assert_eq!(Formatted(all, true).to_string(), "Cmd+Ctrl+Opt+Shift+K");
+    assert_eq!(Formatted(all, false).to_string(), "Ctrl+Alt+Super+Shift+K");
+}
+
+#[test]
+fn shortcut_parts_use_symbols_and_deterministic_order() {
+    use super::shortcut::{Icon, Part};
+
+    let mac_shift_cmd = Shortcut::key('c').shift().logo();
+    assert_eq!(
+        mac_shift_cmd.parts_for_platform(true),
+        vec![
+            Part::Icon(Icon::Command),
+            Part::Icon(Icon::Shift),
+            Part::Character('C'),
+        ]
+    );
+
+    let other_shift_ctrl = Shortcut::key('c').shift().control();
+    assert_eq!(
+        other_shift_ctrl.parts_for_platform(false),
+        vec![
+            Part::Text("Ctrl"),
+            Part::Text("+"),
+            Part::Text("Shift"),
+            Part::Text("+"),
+            Part::Character('C'),
+        ]
+    );
+
+    let enter = Shortcut::key(key::Named::Enter).logo();
+    assert_eq!(
+        enter.parts_for_platform(true),
+        vec![Part::Icon(Icon::Command), Part::Icon(Icon::Enter)]
+    );
+
+    let escape = Shortcut::key(key::Named::Escape);
+    assert_eq!(escape.parts_for_platform(true), vec![Part::Text("Esc")]);
 }
 
 #[test]

@@ -167,14 +167,10 @@ fn action_menu_panel() -> impl Widget<Message> + 'static {
                 .width(Fill),
                 || {
                     [
-                        context_menu::item("Open build log", Message::Action).shortcut(
-                            context_menu::Shortcut::command(context_menu::Key::Character('l')),
-                        ),
-                        context_menu::item("Copy artifact URL", Message::Action).shortcut(
-                            context_menu::Shortcut::shift_command(context_menu::Key::Character(
-                                'c',
-                            )),
-                        ),
+                        context_menu::item("Open build log", Message::Action)
+                            .shortcut(context_menu::Shortcut::key('l').command()),
+                        context_menu::item("Copy artifact URL", Message::Action)
+                            .shortcut(context_menu::Shortcut::key('c').command().shift()),
                         context_menu::separator(),
                         context_menu::submenu(
                             "Promote to",

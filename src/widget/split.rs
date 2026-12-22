@@ -637,16 +637,16 @@ pub type StyleFn<'a> = Box<dyn Fn(&Theme, Status) -> Style + 'a>;
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {
-    /// A crisp 1px neutral hairline that subtly strengthens on hover and drag.
+    /// A crisp 1px hairline that stays quiet at rest and emphasizes on interaction.
     /// Ideal for sidebars and primary workspace splits.
     #[default]
     Hairline,
-    /// An open gutter with a centered neutral pill grip that subtly emphasizes
-    /// on hover and drag. Ideal for side-by-side panels and editor/preview panes.
+    /// An open gutter with a centered pill grip. Ideal for side-by-side panels
+    /// and editor/preview panes.
     Handle,
-    /// A calm recessed track with a hairline separator and centered neutral grip.
+    /// A recessed track with a subtle separator and centered grip.
     Track,
-    /// Invisible at rest, revealing a subtle neutral hairline on hover or drag.
+    /// Invisible at rest, revealing a clean line on hover and drag.
     Ghost,
     /// Draws nothing and does not animate; provides an invisible resize target
     /// with zero visual chrome.
@@ -712,19 +712,20 @@ pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
     let colors = theme.colors();
     let pill_radius: border::Radius = appearance.radius.full.into();
     let hairline = appearance.border.hairline;
+    let focus_width = appearance.border.focus;
 
     match variant {
         Variant::Hairline => {
-            let line_color = match status {
-                Status::Active | Status::Disabled => colors.borders.subtle,
-                Status::Hovered => colors.borders.standard,
-                Status::Dragged => colors.borders.strong,
+            let (line_color, line_width) = match status {
+                Status::Active | Status::Disabled => (colors.borders.subtle, hairline),
+                Status::Hovered => (colors.borders.standard, hairline),
+                Status::Dragged => (colors.accent.indicator, focus_width),
             };
 
             Style {
                 background: None,
                 line_color: line_color.into(),
-                line_width: hairline,
+                line_width,
                 handle_color: None,
                 handle_thickness: 0.0,
                 handle_length: 0.0,
@@ -735,7 +736,7 @@ pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
             let (handle_color, handle_length) = match status {
                 Status::Active => (colors.borders.strong, 28.0),
                 Status::Hovered => (colors.content.secondary, 32.0),
-                Status::Dragged => (colors.content.primary, 32.0),
+                Status::Dragged => (colors.accent.indicator, 36.0),
                 Status::Disabled => (colors.content.disabled, 24.0),
             };
 
@@ -753,7 +754,7 @@ pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
             let (line_color, handle_color, handle_length) = match status {
                 Status::Active => (colors.borders.subtle, colors.borders.strong, 24.0),
                 Status::Hovered => (colors.borders.standard, colors.content.secondary, 28.0),
-                Status::Dragged => (colors.borders.strong, colors.content.primary, 28.0),
+                Status::Dragged => (colors.borders.strong, colors.accent.indicator, 32.0),
                 Status::Disabled => (colors.borders.subtle, colors.content.disabled, 24.0),
             };
 
@@ -788,8 +789,8 @@ pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
             },
             Status::Dragged => Style {
                 background: None,
-                line_color: colors.borders.strong.into(),
-                line_width: hairline,
+                line_color: colors.accent.indicator.into(),
+                line_width: focus_width,
                 handle_color: None,
                 handle_thickness: 0.0,
                 handle_length: 0.0,

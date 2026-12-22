@@ -11,6 +11,7 @@ use moonveil::widget::{
 };
 use moonveil::{Theme, Widget, spacing};
 
+const DEFAULT_SIDEBAR_WIDTH: f32 = 230.0;
 const INITIAL_REQUEST_NAME: &str = "Production deploy";
 const INITIAL_ENDPOINT: &str = "ftp://invalid.example";
 const INITIAL_CODE_VALUE: &str = "LOG_LEVEL=debug";
@@ -53,7 +54,7 @@ impl Gallery {
             theme: ThemeChoice::Dark.resolve(Rounding::Standard),
             theme_choice: ThemeChoice::Dark,
             rounding: Rounding::Standard,
-            sidebar_width: 230.0,
+            sidebar_width: DEFAULT_SIDEBAR_WIDTH,
             section: Section::Overview,
             include_prereleases: true,
             accepted_terms: false,
@@ -197,6 +198,7 @@ impl Gallery {
             split::horizontal(ui::sidebar(gallery), ui::workspace(gallery))
                 .strategy(split::Strategy::Start)
                 .split_at(gallery.sidebar_width)
+                .default_split_at(DEFAULT_SIDEBAR_WIDTH)
                 .start(180..=360)
                 .end(480..)
                 .class(split::Variant::Hairline)

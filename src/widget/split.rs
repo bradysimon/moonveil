@@ -10,8 +10,8 @@
 
 use crate::{Element, Theme, token::Surface};
 use iced_core::{
-    Animation, Background, Border, Color, Event, Layout, Length, Pixels, Rectangle, Shell, Size,
-    Vector, Widget, animation, border, layout, mouse, overlay, renderer,
+    Animation, Background, Border, Color, Event, Layout, Length, Pixels, Point, Rectangle, Shell,
+    Size, Vector, Widget, animation, border, layout, mouse, overlay, renderer,
     time::{Duration, Instant},
     touch,
     widget::{self, Operation, Tree, tree},
@@ -24,6 +24,12 @@ const HOVER_DURATION: Duration = Duration::from_millis(140);
 
 /// Duration of the divider active-drag highlight transition.
 const DRAG_DURATION: Duration = Duration::from_millis(120);
+
+/// Maximum interval between two presses to count as a double-click reset.
+const DOUBLE_CLICK_DURATION: Duration = Duration::from_millis(400);
+
+/// Maximum pointer movement in logical pixels allowed during a double-click.
+const DOUBLE_CLICK_LEEWAY: f32 = 3.0;
 
 /// Default interactive hit-target thickness around the divider in logical pixels.
 const DEFAULT_HIT_SIZE: f32 = 12.0;
@@ -261,9 +267,10 @@ where
         self
     }
 
-    /// Sets the initial split position when uncontrolled.
+    /// Sets the default split position.
     ///
-    /// Ignored when [`Split::split_at`] is also set.
+    /// Used as the initial position when uncontrolled, and as the target
+    /// position when the user double-clicks the divider to reset it.
     #[must_use]
     pub fn default_split_at(mut self, position: f32) -> Self {
         self.default_split_at = Some(position);
@@ -446,8 +453,8 @@ where
         }
     }
 
-    fn initial_position(&self) -> f32 {
-        if let Some(position) = self.split_at.or(self.default_split_at) {
+    fn default_position(&self) -> f32 {
+        if let Some(position) = self.default_split_at {
             return position;
         }
 
@@ -455,6 +462,27 @@ where
             Strategy::Relative => DEFAULT_RELATIVE_SPLIT,
             Strategy::Start | Strategy::End => DEFAULT_PIXEL_SPLIT,
         }
+    }
+
+    fn initial_position(&self) -> f32 {
+        self.split_at.unwrap_or_else(|| self.default_position())
+    }
+
+    fn reset_target(&self) -> Option<f32> {
+        if self.split_at.is_some() {
+            self.default_split_at
+        } else {
+            Some(self.default_position())
+        }
+    }
+
+    fn clamp_position(&self, available: f32, position: f32) -> f32 {
+        if available <= 0.0 {
+            return position;
+        }
+
+        let (start_size, _) = self.resolve_pane_sizes(available, position);
+        self.position_from_start(start_size, available)
     }
 
     fn resolve_pane_sizes(&self, available: f32, position: f32) -> (f32, f32) {
@@ -519,8 +547,17 @@ where
     }
 
     fn divider_hit_bounds(&self, bounds: Rectangle, state: &State) -> Rectangle {
-        let divider_center = state.start_size + state.divider_gap * 0.5;
-        let hit_thickness = state.divider_gap.max(self.hit_size);
+        self.divider_hit_bounds_at(bounds, state.start_size, state.divider_gap)
+    }
+
+    fn divider_hit_bounds_at(
+        &self,
+        bounds: Rectangle,
+        start_size: f32,
+        divider_gap: f32,
+    ) -> Rectangle {
+        let divider_center = start_size + divider_gap * 0.5;
+        let hit_thickness = divider_gap.max(self.hit_size);
 
         match self.axis {
             Axis::Horizontal => {
@@ -779,7 +816,10 @@ struct State {
     available: f32,
     is_hovered: bool,
     is_dragging: bool,
+    did_drag: bool,
     drag_offset: f32,
+    press_origin: Option<Point>,
+    last_click: Option<(Point, Instant)>,
     last_emitted: Option<f32>,
     hover: Animation<bool>,
     drag: Animation<bool>,
@@ -796,7 +836,10 @@ impl State {
             available: 0.0,
             is_hovered: false,
             is_dragging: false,
+            did_drag: false,
             drag_offset: 0.0,
+            press_origin: None,
+            last_click: None,
             last_emitted: None,
             hover: new_hover_animation(false),
             drag: new_drag_animation(false),
@@ -881,6 +924,9 @@ where
             state.is_hovered = false;
             if self.disabled {
                 state.is_dragging = false;
+                state.did_drag = false;
+                state.press_origin = None;
+                state.last_click = None;
             }
             if state.hover.value() {
                 state.hover = new_hover_animation(false);
@@ -1003,35 +1049,47 @@ where
         // Handle active dragging exclusively so child widgets do not capture pointer motion.
         if state.is_dragging && !self.disabled {
             match event {
-                Event::Mouse(mouse::Event::CursorMoved { position })
-                | Event::Touch(touch::Event::FingerMoved { position, .. }) => {
-                    let pointer_axis = match self.axis {
-                        Axis::Horizontal => position.x - bounds.x,
-                        Axis::Vertical => position.y - bounds.y,
-                    };
-                    let desired_center = pointer_axis - state.drag_offset;
-                    let desired_start = desired_center - state.divider_gap * 0.5;
-                    let clamped_start = self.clamp_start_size(state.available, desired_start);
-                    let next_position = self.position_from_start(clamped_start, state.available);
-
-                    let changed = state
-                        .last_emitted
-                        .is_none_or(|prev| (prev - next_position).abs() > 1e-4);
-
-                    if self.split_at.is_none() {
-                        state.position = next_position;
-                    }
-
-                    if changed {
-                        state.last_emitted = Some(next_position);
-                        if let Some(on_drag) = &self.on_drag {
-                            shell.publish(on_drag(next_position));
+                Event::Mouse(mouse::Event::CursorMoved { .. })
+                | Event::Touch(touch::Event::FingerMoved { .. }) => {
+                    if let Some(position) = cursor.observe().position() {
+                        if state
+                            .press_origin
+                            .is_some_and(|origin| origin.distance(position) > DOUBLE_CLICK_LEEWAY)
+                        {
+                            state.last_click = None;
                         }
-                        shell.invalidate_layout();
+
+                        let pointer_axis = match self.axis {
+                            Axis::Horizontal => position.x - bounds.x,
+                            Axis::Vertical => position.y - bounds.y,
+                        };
+                        let desired_center = pointer_axis - state.drag_offset;
+                        let desired_start = desired_center - state.divider_gap * 0.5;
+                        let clamped_start = self.clamp_start_size(state.available, desired_start);
+                        let next_position =
+                            self.position_from_start(clamped_start, state.available);
+
+                        let changed = state
+                            .last_emitted
+                            .is_none_or(|prev| (prev - next_position).abs() > 1e-4);
+
+                        if self.split_at.is_none() {
+                            state.position = next_position;
+                        }
+
+                        if changed {
+                            state.did_drag = true;
+                            state.last_emitted = Some(next_position);
+                            if let Some(on_drag) = &self.on_drag {
+                                shell.publish(on_drag(next_position));
+                            }
+                            shell.invalidate_layout();
+                        }
+
+                        shell.request_redraw();
                     }
 
                     shell.capture_event();
-                    shell.request_redraw();
                     return;
                 }
                 Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
@@ -1040,6 +1098,9 @@ where
                     let now = Instant::now();
                     let flat = self.is_flat();
                     let animated = self.should_animate();
+                    let did_drag = state.did_drag;
+                    state.did_drag = false;
+                    state.press_origin = None;
                     state.set_dragging(false, animated, now);
                     let hovered = !flat && cursor.is_over(hit_bounds);
                     state.set_hovered(hovered, animated, now);
@@ -1049,7 +1110,7 @@ where
                         .unwrap_or_else(|| self.split_at.unwrap_or(state.position));
                     state.last_emitted = None;
 
-                    if let Some(on_drag_end) = &self.on_drag_end {
+                    if did_drag && let Some(on_drag_end) = &self.on_drag_end {
                         shell.publish(on_drag_end(final_value));
                     }
 
@@ -1070,18 +1131,57 @@ where
         // Intercept press on the divider hit area before forwarding to children.
         if !self.disabled && !shell.is_event_captured() {
             let pressed_point = match event {
-                Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
+                Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
+                | Event::Touch(touch::Event::FingerPressed { .. }) => {
                     cursor.position().filter(|p| hit_bounds.contains(*p))
-                }
-                Event::Touch(touch::Event::FingerPressed { position, .. })
-                    if hit_bounds.contains(*position) =>
-                {
-                    Some(*position)
                 }
                 _ => None,
             };
 
             if let Some(point) = pressed_point {
+                let now = Instant::now();
+                let flat = self.is_flat();
+                let animated = self.should_animate();
+                let reset_target = self.reset_target();
+                let is_double_click = state.last_click.is_some_and(|(prev_point, prev_time)| {
+                    now.saturating_duration_since(prev_time) <= DOUBLE_CLICK_DURATION
+                        && prev_point.distance(point) <= DOUBLE_CLICK_LEEWAY
+                });
+
+                if is_double_click && let Some(target) = reset_target {
+                    state.last_click = None;
+                    state.press_origin = None;
+                    state.did_drag = false;
+
+                    let clamped = self.clamp_position(state.available, target);
+                    if self.split_at.is_none() {
+                        state.position = target;
+                    }
+
+                    if !flat {
+                        let (next_start, _) = self.resolve_pane_sizes(state.available, target);
+                        let next_hit_bounds =
+                            self.divider_hit_bounds_at(bounds, next_start, state.divider_gap);
+                        state.set_hovered(next_hit_bounds.contains(point), animated, now);
+                    }
+
+                    if let Some(on_drag) = &self.on_drag {
+                        shell.publish(on_drag(clamped));
+                    }
+                    if let Some(on_drag_end) = &self.on_drag_end {
+                        shell.publish(on_drag_end(clamped));
+                    }
+
+                    shell.invalidate_layout();
+                    shell.capture_event();
+                    shell.request_redraw();
+                    return;
+                }
+
+                state.last_click = reset_target.map(|_| (point, now));
+                state.press_origin = Some(point);
+                state.did_drag = false;
+
                 let now = Instant::now();
                 let flat = self.is_flat();
                 let animated = self.should_animate();
@@ -1565,7 +1665,6 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use iced_core::Point;
 
     const VIEWPORT: Rectangle = Rectangle {
         x: 0.0,
@@ -1884,5 +1983,174 @@ mod tests {
             &(),
         );
         assert_eq!(interaction, mouse::Interaction::None);
+    }
+
+    struct Harness<'a, Message> {
+        widget: Split<'a, Message, ()>,
+        tree: Tree,
+    }
+
+    impl<'a, Message> Harness<'a, Message> {
+        fn new(mut widget: Split<'a, Message, ()>) -> Self {
+            let mut tree = Tree::new(&widget);
+            widget.layout(
+                &mut tree,
+                &(),
+                &layout::Limits::new(Size::ZERO, VIEWPORT.size()),
+            );
+            Self { widget, tree }
+        }
+
+        fn send(&mut self, event: Event, at: Point) -> Vec<Message> {
+            dispatch(
+                &mut self.widget,
+                &mut self.tree,
+                &event,
+                mouse::Cursor::Available(at),
+            )
+        }
+
+        fn press(&mut self, x: f32, y: f32) -> Vec<Message> {
+            self.send(
+                Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
+                Point::new(x, y),
+            )
+        }
+
+        fn move_to(&mut self, x: f32, y: f32) -> Vec<Message> {
+            let position = Point::new(x, y);
+            self.send(
+                Event::Mouse(mouse::Event::CursorMoved { position }),
+                position,
+            )
+        }
+
+        fn release(&mut self, x: f32, y: f32) -> Vec<Message> {
+            self.send(
+                Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)),
+                Point::new(x, y),
+            )
+        }
+
+        fn click(&mut self, x: f32, y: f32) {
+            self.press(x, y);
+            self.release(x, y);
+        }
+
+        fn state(&self) -> &State {
+            self.tree.state.downcast_ref::<State>()
+        }
+    }
+
+    fn start_split<Message>() -> Split<'static, Message, ()> {
+        horizontal(
+            iced_widget::space().height(Length::Fill),
+            iced_widget::space().height(Length::Fill),
+        )
+        .strategy(Strategy::Start)
+        .divider_thickness(1.0)
+        .animated(false)
+    }
+
+    #[test]
+    fn double_click_resets_uncontrolled_split_with_leeway() {
+        #[derive(Debug, PartialEq)]
+        enum Msg {
+            Drag(f32),
+            End(f32),
+        }
+
+        let mut h = Harness::new(
+            start_split()
+                .default_split_at(240.0)
+                .min_start(180.0)
+                .max_start(360.0)
+                .on_drag(Msg::Drag)
+                .on_drag_end(Msg::End),
+        );
+
+        // Drag to 320.0, then double-click with slight jitter and <= 3px offset.
+        h.press(240.5, 300.0);
+        h.move_to(320.5, 300.0);
+        h.release(320.5, 300.0);
+
+        h.press(320.5, 300.0);
+        h.move_to(321.5, 301.0);
+        h.release(321.5, 301.0);
+
+        assert_eq!(
+            h.press(322.5, 301.5),
+            vec![Msg::Drag(240.0), Msg::End(240.0)]
+        );
+        assert!((h.state().start_size - 240.0).abs() < 0.01);
+        assert!(!h.state().is_dragging && !h.state().is_hovered);
+    }
+
+    #[test]
+    fn double_click_ignores_second_press_outside_leeway() {
+        let mut h = Harness::new(start_split().default_split_at(240.0).on_drag(|pos| pos));
+
+        h.press(240.5, 300.0);
+        h.move_to(320.5, 300.0);
+        h.release(320.5, 300.0);
+
+        h.click(320.5, 300.0);
+        assert!(h.press(320.5, 305.0).is_empty());
+        assert!((h.state().start_size - 320.0).abs() < 0.01);
+        assert!(h.state().is_dragging);
+    }
+
+    #[test]
+    fn double_click_controlled_split_requires_default_split_at() {
+        let mut without_default = Harness::new(start_split().split_at(320.0).on_drag(|pos| pos));
+        without_default.click(320.5, 300.0);
+        assert!(without_default.press(320.5, 300.0).is_empty());
+
+        let mut with_default = Harness::new(
+            start_split()
+                .split_at(320.0)
+                .default_split_at(120.0)
+                .min_start(180.0)
+                .on_drag(|pos| pos),
+        );
+        with_default.click(320.5, 300.0);
+        assert_eq!(with_default.press(320.5, 300.0), vec![180.0]);
+    }
+
+    #[test]
+    fn drag_and_double_click_use_translated_cursor_in_scrollable_viewport() {
+        let mut h = Harness::new(start_split().default_split_at(240.0).on_drag(|pos| pos));
+
+        // Simulate a scrolled viewport where the raw window event position is
+        // offset from the translated `cursor` passed by `Scrollable`.
+        let scroll_offset = Vector::new(0.0, 300.0);
+
+        h.press(240.5, 300.0);
+        let moved_content = Point::new(320.5, 300.0);
+        h.send(
+            Event::Mouse(mouse::Event::CursorMoved {
+                position: moved_content - scroll_offset,
+            }),
+            moved_content,
+        );
+        h.release(320.5, 300.0);
+        assert!((h.state().start_size - 320.0).abs() < 0.01);
+
+        // First click with slight jitter; raw event position is still shifted.
+        h.press(320.5, 300.0);
+        let jitter_content = Point::new(321.5, 301.0);
+        h.send(
+            Event::Mouse(mouse::Event::CursorMoved {
+                position: jitter_content - scroll_offset,
+            }),
+            jitter_content,
+        );
+        h.release(321.5, 301.0);
+
+        // Diff between clicks should not wipe double-click tracking.
+        h.widget.diff(&mut h.tree);
+
+        assert_eq!(h.press(321.5, 301.0), vec![240.0]);
+        assert!((h.state().start_size - 240.0).abs() < 0.01);
     }
 }

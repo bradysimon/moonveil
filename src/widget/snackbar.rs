@@ -1199,11 +1199,9 @@ where
             );
 
             let in_stack_bounds = match event {
-                Event::Mouse(mouse::Event::ButtonPressed(_)) => {
+                Event::Mouse(mouse::Event::ButtonPressed(_))
+                | Event::Touch(touch::Event::FingerPressed { .. }) => {
                     cursor.is_over(stack_layout.bounds())
-                }
-                Event::Touch(touch::Event::FingerPressed { position, .. }) => {
-                    stack_layout.bounds().contains(*position)
                 }
                 _ => false,
             };

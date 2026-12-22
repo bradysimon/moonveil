@@ -1162,11 +1162,9 @@ where
             }
 
             let in_bounds = match event {
-                Event::Mouse(mouse::Event::ButtonPressed(_)) => {
+                Event::Mouse(mouse::Event::ButtonPressed(_))
+                | Event::Touch(touch::Event::FingerPressed { .. }) => {
                     cursor.is_over(backdrop_layout.bounds())
-                }
-                Event::Touch(touch::Event::FingerPressed { position, .. }) => {
-                    backdrop_layout.bounds().contains(*position)
                 }
                 _ => false,
             };

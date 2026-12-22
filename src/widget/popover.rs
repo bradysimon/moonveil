@@ -465,12 +465,8 @@ where
         }
 
         let pressed = match event {
-            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
-                cursor.is_over(layout.bounds())
-            }
-            Event::Touch(touch::Event::FingerPressed { position, .. }) => {
-                layout.bounds().contains(*position)
-            }
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
+            | Event::Touch(touch::Event::FingerPressed { .. }) => cursor.is_over(layout.bounds()),
             _ => false,
         };
 
@@ -875,8 +871,10 @@ where
                     self.handle_press(position, *button == mouse::Button::Left, shell);
                 }
             }
-            Event::Touch(touch::Event::FingerPressed { position, .. }) => {
-                self.handle_press(*position, true, shell);
+            Event::Touch(touch::Event::FingerPressed { .. }) => {
+                if let Some(position) = cursor.position() {
+                    self.handle_press(position, true, shell);
+                }
             }
             _ => {}
         }

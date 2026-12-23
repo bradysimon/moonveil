@@ -16,6 +16,9 @@ const INITIAL_REQUEST_NAME: &str = "Production deploy";
 const INITIAL_ENDPOINT: &str = "ftp://invalid.example";
 const INITIAL_CODE_VALUE: &str = "LOG_LEVEL=debug";
 const INITIAL_REQUEST_ENVIRONMENT: Environment = Environment::Staging;
+pub(super) const CHIP_FILTERS: [&str; 5] = ["API", "Web", "Workers", "Production", "Canary"];
+pub(super) const INITIAL_CHIP_TAGS: [&str; 4] =
+    ["v2.4", "region:us-east", "owner:platform", "auto-rollback"];
 
 pub(super) struct Gallery {
     pub(super) theme: Theme,
@@ -33,6 +36,8 @@ pub(super) struct Gallery {
     pub(super) release_notes_open: bool,
     pub(super) zoom: f32,
     pub(super) alert_threshold: f32,
+    pub(super) selected_filters: Vec<&'static str>,
+    pub(super) active_tags: Vec<&'static str>,
     pub(super) request_name: String,
     pub(super) search_query: String,
     pub(super) endpoint: String,
@@ -64,6 +69,8 @@ impl Gallery {
             auto_retry: true,
             incident_alerts: true,
             release_notes_open: false,
+            selected_filters: vec!["API", "Production"],
+            active_tags: INITIAL_CHIP_TAGS.to_vec(),
             zoom: 100.0,
             alert_threshold: 80.0,
             request_name: String::from(INITIAL_REQUEST_NAME),
@@ -166,6 +173,23 @@ impl Gallery {
             Message::AutoRetry(value) => gallery.auto_retry = value,
             Message::IncidentAlerts(value) => gallery.incident_alerts = value,
             Message::ReleaseNotes(open) => gallery.release_notes_open = open,
+            Message::ToggleChipFilter(filter) => {
+                if let Some(index) = gallery
+                    .selected_filters
+                    .iter()
+                    .position(|&item| item == filter)
+                {
+                    gallery.selected_filters.remove(index);
+                } else {
+                    gallery.selected_filters.push(filter);
+                }
+            }
+            Message::RemoveChipTag(tag) => {
+                gallery.active_tags.retain(|&item| item != tag);
+            }
+            Message::ResetChipTags => {
+                gallery.active_tags = INITIAL_CHIP_TAGS.to_vec();
+            }
             Message::ZoomChanged(value) => gallery.zoom = value,
             Message::AlertThresholdChanged(value) => gallery.alert_threshold = value,
             Message::EditField(field, value) => match field {

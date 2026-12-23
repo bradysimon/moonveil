@@ -1,4 +1,4 @@
-use crate::gallery::Gallery;
+use crate::gallery::{CHIP_FILTERS, Gallery, INITIAL_CHIP_TAGS};
 use crate::message::Message;
 use crate::shared::{Environment, PreviewTab};
 use crate::ui::{COLOR_MODE_ICON, band, page, panel, section_heading};
@@ -7,10 +7,11 @@ use iced::{Alignment, Length};
 use moonveil::Widget;
 use moonveil::widget::text::TextExt as _;
 use moonveil::widget::{
-    Column, Space, checkbox, container, radio, rule, slider, svg, tab_bar, text, toggle,
+    Column, Row, Space, button, checkbox, chip, container, progress, radio, rule, slider, svg,
+    tab_bar, text, toggle,
 };
 use moonveil::widget::{column, row};
-use moonveil::{spacing, token::Intent};
+use moonveil::{icon, spacing, token::Intent};
 
 pub(super) fn selection(gallery: &Gallery) -> impl Widget<Message> + '_ {
     page([
@@ -21,6 +22,7 @@ pub(super) fn selection(gallery: &Gallery) -> impl Widget<Message> + '_ {
         ))
         .boxed(),
         band([live_selection(gallery).boxed(), svg_specimens().boxed()]).boxed(),
+        chip_specimens(gallery).boxed(),
         tab_bar_specimens(gallery).boxed(),
         band([
             checkbox_matrix().boxed(),
@@ -30,6 +32,187 @@ pub(super) fn selection(gallery: &Gallery) -> impl Widget<Message> + '_ {
         .boxed(),
         slider_specimens(gallery).boxed(),
     ])
+}
+
+fn chip_specimens(gallery: &Gallery) -> impl Widget<Message> + '_ {
+    let filter_row = |with_checkmark: bool| {
+        CHIP_FILTERS
+            .iter()
+            .fold(Row::new().spacing(spacing::XS), |row, &filter| {
+                let is_selected = gallery.selected_filters.contains(&filter);
+                row.push(
+                    chip(filter)
+                        .selected(is_selected)
+                        .checkmark(with_checkmark)
+                        .on_press(Message::ToggleChipFilter(filter)),
+                )
+            })
+            .wrap()
+    };
+
+    let filter_chips = filter_row(false);
+    let checkmark_filter_chips = filter_row(true);
+
+    let tag_chips: moonveil::Element<'_, Message> = if gallery.active_tags.is_empty() {
+        text("All tags removed")
+            .size(text::Size::Label)
+            .class(text::Variant::Muted)
+            .boxed()
+    } else {
+        gallery
+            .active_tags
+            .iter()
+            .fold(Row::new().spacing(spacing::XS), |row, &tag| {
+                let variant = match tag {
+                    "v2.4" => chip::Variant::Semantic {
+                        intent: Intent::Accent,
+                        style: chip::SemanticStyle::Soft,
+                    },
+                    "auto-rollback" => chip::Variant::Semantic {
+                        intent: Intent::Success,
+                        style: chip::SemanticStyle::Outline,
+                    },
+                    _ => chip::Variant::Outline,
+                };
+                row.push(
+                    chip(tag)
+                        .class(variant)
+                        .shape(chip::Shape::Rounded)
+                        .on_remove(Message::RemoveChipTag(tag)),
+                )
+            })
+            .wrap()
+            .boxed()
+    };
+
+    let tags_header = row![
+        text("Removable tags")
+            .size(text::Size::Label)
+            .class(text::Variant::Muted),
+        Space::new().width(Fill),
+    ]
+    .extend(
+        (gallery.active_tags.len() < INITIAL_CHIP_TAGS.len()).then(|| {
+            button::small("Restore")
+                .class(button::Variant::Ghost)
+                .on_press(Message::ResetChipTags)
+                .boxed()
+        }),
+    )
+    .align_y(Alignment::Center);
+
+    let live_panel = panel(
+        column![
+            text("Interactive chips")
+                .size(text::Size::Title.sm())
+                .class(text::Variant::Primary),
+            column![
+                text("Filter toggles (default)")
+                    .size(text::Size::Label)
+                    .class(text::Variant::Muted),
+                filter_chips,
+            ]
+            .spacing(spacing::XS),
+            column![
+                text("Filter toggles (with checkmark)")
+                    .size(text::Size::Label)
+                    .class(text::Variant::Muted),
+                checkmark_filter_chips,
+            ]
+            .spacing(spacing::XS),
+            rule::horizontal(1).class(rule::Variant::Subtle),
+            column![tags_header, tag_chips].spacing(spacing::XS),
+            rule::horizontal(1).class(rule::Variant::Subtle),
+            column![
+                text("Sizes, icons & states")
+                    .size(text::Size::Label)
+                    .class(text::Variant::Muted),
+                row![
+                    chip("Small")
+                        .size(chip::Size::Small)
+                        .on_press(Message::Action),
+                    chip("With icon")
+                        .icon(icon::info())
+                        .on_press(Message::Action),
+                    chip("Syncing")
+                        .leading(
+                            progress()
+                                .shape(progress::Shape::Arc)
+                                .size(progress::Size::Small)
+                                .class(progress::Variant::Inherited),
+                        )
+                        .on_press(Message::Action),
+                    chip("Large")
+                        .size(chip::Size::Large)
+                        .class(chip::Variant::Semantic {
+                            intent: Intent::Warning,
+                            style: chip::SemanticStyle::Soft,
+                        })
+                        .on_press(Message::Action),
+                    chip("Disabled").disabled(true).on_press(Message::Action),
+                ]
+                .spacing(spacing::XS)
+                .align_y(Alignment::Center)
+                .wrap(),
+            ]
+            .spacing(spacing::XS),
+        ]
+        .spacing(spacing::MD),
+    )
+    .width(Length::FillPortion(3));
+
+    band([live_panel.boxed(), chip_matrix().boxed()])
+}
+
+fn chip_matrix() -> impl Widget<Message> + 'static {
+    panel(
+        column![
+            text("Chip")
+                .size(text::Size::Title.sm())
+                .class(text::Variant::Primary),
+            state_header("STATE", "OFF", "ON"),
+            chip_state_row("Active", chip::Status::Active { is_selected: false }),
+            chip_state_row("Hovered", chip::Status::Hovered { is_selected: false }),
+            chip_state_row("Pressed", chip::Status::Pressed { is_selected: false }),
+            chip_state_row("Disabled", chip::Status::Disabled { is_selected: false }),
+        ]
+        .spacing(spacing::SM),
+    )
+    .width(Length::FillPortion(2))
+}
+
+fn chip_state_row(label: &'static str, status: chip::Status) -> impl Widget<Message> + 'static {
+    let selected_status = match status {
+        chip::Status::Active { .. } => chip::Status::Active { is_selected: true },
+        chip::Status::Hovered { .. } => chip::Status::Hovered { is_selected: true },
+        chip::Status::Pressed { .. } => chip::Status::Pressed { is_selected: true },
+        chip::Status::Disabled { .. } => chip::Status::Disabled { is_selected: true },
+    };
+
+    row![
+        text(label)
+            .size(text::Size::Label)
+            .class(text::Variant::Muted)
+            .width(58),
+        state_cell(forced_chip("Filter", false, status)),
+        state_cell(forced_chip("Filter", true, selected_status)),
+    ]
+    .spacing(spacing::SM)
+    .align_y(Alignment::Center)
+}
+
+fn forced_chip(
+    label: &'static str,
+    is_selected: bool,
+    status: chip::Status,
+) -> impl Widget<Message> + 'static {
+    chip(label)
+        .selected(is_selected)
+        .checkmark(true)
+        .size(chip::Size::Small)
+        .style(move |theme, _| {
+            chip::appearance(theme, status, chip::Variant::Neutral, chip::Shape::Pill)
+        })
 }
 
 fn tab_bar_specimens(gallery: &Gallery) -> impl Widget<Message> + '_ {

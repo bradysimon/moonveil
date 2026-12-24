@@ -37,5 +37,4 @@ pub(super) enum Message {
     EditField(Field, String),
     EditMarkdown(text_editor::Action),
     OpenLink(markdown::Uri),
-    OpenGitHub,
 }

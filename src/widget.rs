@@ -23,6 +23,8 @@ pub mod grid;
 pub mod keyed;
 pub mod labeled;
 pub mod lazy;
+#[cfg(feature = "link")]
+pub mod link;
 #[cfg(feature = "markdown")]
 pub mod markdown;
 pub mod mouse_area;
@@ -85,6 +87,8 @@ pub use grid::{Grid, grid};
 pub use keyed::column as keyed_column;
 pub use labeled::{IntoMessage, Labeled, labeled};
 pub use lazy::{Lazy, lazy};
+#[cfg(feature = "link")]
+pub use link::{Link, link};
 pub use mouse_area::{MouseArea, mouse_area};
 pub use pick_list::{PickList, pick_list};
 pub use pin::{Pin, pin};

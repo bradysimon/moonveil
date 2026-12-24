@@ -14,6 +14,7 @@ iced_core = { version = "0.15.0-dev", git = "https://github.com/iced-rs/iced", b
 iced_widget = { version = "0.15.0-dev", git = "https://github.com/iced-rs/iced", branch = "master", features = ["advanced", "canvas", "svg"] }
 iced_anim = { git = "https://github.com/bradysimon/iced_anim", branch = "iced/master", features = ["derive"] }
 iced_highlighter = { version = "0.15.0-dev", git = "https://github.com/iced-rs/iced", branch = "master", optional = true }
+webbrowser = { version = "1", optional = true }
 
 [features]
 # Markdown parsing and rendering styled by Moonveil's theme.
@@ -22,6 +23,8 @@ markdown = ["iced_widget/markdown"]
 highlighter = ["iced_widget/highlighter", "dep:iced_highlighter"]
 # Raster image widgets.
 image = ["iced_widget/image"]
+# Clickable link widget with optional URL launching via `webbrowser`.
+link = ["dep:webbrowser"]
 
 [dev-dependencies]
 proptest = "1.7"

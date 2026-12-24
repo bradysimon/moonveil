@@ -211,9 +211,6 @@ impl Gallery {
                     .snackbars
                     .push(snackbar::Entry::new("Link clicked").description(url));
             }
-            Message::OpenGitHub => {
-                let _ = webbrowser::open("https://github.com/bradysimon/moonveil");
-            }
         }
     }
 

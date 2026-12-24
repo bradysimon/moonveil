@@ -7,7 +7,7 @@ use iced::{Alignment, Length};
 use moonveil::Widget;
 use moonveil::widget::text::TextExt as _;
 use moonveil::widget::{
-    Space, column, dropdown, labeled, row, rule, scrollable, svg, text, tooltip,
+    Space, column, dropdown, labeled, link, row, rule, scrollable, svg, text, tooltip,
 };
 use moonveil::{
     Color, Element, Theme, spacing,
@@ -100,15 +100,16 @@ pub(crate) fn sidebar(gallery: &Gallery) -> impl Widget<Message> + '_ {
     .height(Fill);
 
     let footer = container(tooltip(
-        button(
+        link(
             svg(GITHUB_LOGO.clone())
                 .class(svg::Variant::Secondary)
                 .width(20)
                 .height(20),
         )
-        .class(button::Variant::Ghost)
-        .padding(8)
-        .on_press(Message::OpenGitHub),
+        .url("https://github.com/bradysimon/moonveil")
+        .class(link::Variant::Ghost)
+        .underline(link::Underline::None)
+        .padding(8),
         text("View on GitHub").size(text::Size::Label),
         tooltip::Position::Right,
     ))

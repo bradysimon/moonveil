@@ -1,10 +1,10 @@
-//! Badges are compact, non-interactive labels for small bits of data.
+//! Badges are compact, non-interactive indicators for labels, custom content, and status dots.
 
 use crate::{
     Theme,
     token::Intent,
     widget::{
-        Compose, Composed,
+        Compose, Composed, Space,
         container::{self, Container, container},
         text::{self, IntoFragment, Text},
     },
@@ -20,31 +20,93 @@ pub fn badge<'a>(label: impl IntoFragment<'a>) -> Badge<'a> {
     Badge::new(label)
 }
 
-/// A compact label describing nearby content.
-pub type Badge<'a> = Composed<Settings<'a>>;
+/// Creates a badge wrapping arbitrary widget `content`.
+///
+/// The badge's background, border, shape, and padding still apply, and inherited
+/// text inside `content` picks up the badge's foreground color.
+pub fn custom<'a, W>(content: W) -> Badge<'a, Custom<W>> {
+    Badge::custom(content)
+}
+
+/// Creates a dot-only indicator badge for unread or status markers.
+///
+/// Defaults to [`Shape::Pill`] with zero padding and a square diameter driven
+/// by [`Size::dot_size`].
+pub fn dot<'a>() -> Badge<'a, Dot> {
+    Badge::dot()
+}
+
+/// Text label content for a [`Badge`].
+pub struct Label<'a>(Text<'a>);
+
+/// Arbitrary widget content for a [`Badge`].
+pub struct Custom<W>(W);
+
+/// Dot-only content for a [`Badge`].
+pub struct Dot;
+
+/// A compact indicator describing nearby content.
+pub type Badge<'a, C = Label<'a>> = Composed<Settings<'a, C>>;
 
 /// The configuration a [`Badge`] is built from.
-pub struct Settings<'a> {
-    label: Text<'a>,
+pub struct Settings<'a, C = Label<'a>> {
+    content: C,
     class: Class<'a>,
     shape: Shape,
     size: Size,
-    width: Length,
+    padding: Option<Padding>,
+    width: Option<Length>,
 }
 
 impl<'a> Badge<'a> {
     /// Creates a badge displaying `label`.
     pub fn new(label: impl IntoFragment<'a>) -> Self {
         Settings {
-            label: text::text(label),
+            content: Label(text::text(label)),
             class: Class::default(),
             shape: Shape::default(),
             size: Size::default(),
-            width: Length::Shrink,
+            padding: None,
+            width: None,
         }
         .into()
     }
+}
 
+impl<'a, W> Badge<'a, Custom<W>> {
+    /// Creates a badge wrapping arbitrary widget `content`.
+    pub fn custom(content: W) -> Self {
+        Settings {
+            content: Custom(content),
+            class: Class::default(),
+            shape: Shape::default(),
+            size: Size::default(),
+            padding: None,
+            width: None,
+        }
+        .into()
+    }
+}
+
+impl<'a> Badge<'a, Dot> {
+    /// Creates a dot-only indicator badge.
+    pub fn dot() -> Self {
+        Settings {
+            content: Dot,
+            class: Class::default(),
+            shape: Shape::Pill,
+            size: Size::default(),
+            padding: None,
+            width: None,
+        }
+        .into()
+    }
+}
+
+impl<'a, C> Badge<'a, C>
+where
+    Settings<'a, C>: Compose,
+{
     /// Sets the style of the badge.
     #[must_use]
     pub fn class(mut self, class: impl Into<Class<'a>>) -> Self {
@@ -59,40 +121,83 @@ impl<'a> Badge<'a> {
         self
     }
 
-    /// Sets the text size and padding of the badge.
+    /// Sets the scale of the badge (text size, padding, or dot diameter).
     #[must_use]
     pub fn size(mut self, size: Size) -> Self {
         self.configure(|settings| settings.size = size);
         self
     }
 
-    /// Sets the width of the badge; the label is centered within it.
+    /// Overrides the padding between the content and the badge edge.
+    #[must_use]
+    pub fn padding(mut self, padding: impl Into<Padding>) -> Self {
+        self.configure(|settings| settings.padding = Some(padding.into()));
+        self
+    }
+
+    /// Sets the width of the badge; content is centered within it.
     ///
     /// A fixed width keeps badges of varying labels aligned in a list.
     #[must_use]
     pub fn width(mut self, width: impl Into<Length>) -> Self {
-        self.configure(|settings| settings.width = width.into());
+        self.configure(|settings| settings.width = Some(width.into()));
         self
     }
 }
 
-impl<'a> Compose for Settings<'a> {
+fn container_class<'a>(class: Class<'a>, shape: Shape) -> container::Class<'a> {
+    match class {
+        Class::Variant(variant) => container::Class::Custom(Box::new(move |theme: &Theme| {
+            appearance(theme, variant, shape)
+        })),
+        Class::Custom(style) => container::Class::Custom(style),
+    }
+}
+
+impl<'a> Compose for Settings<'a, Label<'a>> {
     type View = Container<'a, Text<'a>>;
 
     fn view(self) -> Self::View {
-        let shape = self.shape;
-        let class = match self.class {
-            Class::Variant(variant) => container::Class::Custom(Box::new(move |theme: &Theme| {
-                appearance(theme, variant, shape)
-            })),
-            Class::Custom(style) => container::Class::Custom(style),
-        };
+        let class = container_class(self.class, self.shape);
+        let padding = self.padding.unwrap_or_else(|| self.size.padding());
 
-        container(self.label.size(self.size.text_size()))
+        container(self.content.0.size(self.size.text_size()))
             .class(class)
-            .padding(self.size.padding())
-            .width(self.width)
+            .padding(padding)
+            .width(self.width.unwrap_or(Length::Shrink))
             .align_x(Alignment::Center)
+            .align_y(Alignment::Center)
+    }
+}
+
+impl<'a, W> Compose for Settings<'a, Custom<W>> {
+    type View = Container<'a, W>;
+
+    fn view(self) -> Self::View {
+        let class = container_class(self.class, self.shape);
+        let padding = self.padding.unwrap_or_else(|| self.size.padding());
+
+        container(self.content.0)
+            .class(class)
+            .padding(padding)
+            .width(self.width.unwrap_or(Length::Shrink))
+            .align_x(Alignment::Center)
+            .align_y(Alignment::Center)
+    }
+}
+
+impl<'a> Compose for Settings<'a, Dot> {
+    type View = Container<'a, Space>;
+
+    fn view(self) -> Self::View {
+        let class = container_class(self.class, self.shape);
+        let diameter = self.size.dot_size();
+
+        container(Space::new())
+            .class(class)
+            .padding(self.padding.unwrap_or(Padding::ZERO))
+            .width(self.width.unwrap_or_else(|| diameter.into()))
+            .height(diameter)
     }
 }
 
@@ -135,7 +240,7 @@ pub enum Shape {
     Pill,
 }
 
-/// The text size and padding of a badge.
+/// The scale of a badge (text size, padding, and dot diameter).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Size {
@@ -155,12 +260,21 @@ impl Size {
         }
     }
 
-    /// The padding between the label and the badge edge.
+    /// The padding between the content and the badge edge.
     pub fn padding(self) -> Padding {
         match self {
             Self::Small => Padding::from([1.0, 5.0]),
             Self::Medium => Padding::from([2.0, 6.0]),
             Self::Large => Padding::from([3.0, 8.0]),
+        }
+    }
+
+    /// The diameter of a [`dot`] badge in logical pixels.
+    pub fn dot_size(self) -> Pixels {
+        match self {
+            Self::Small => Pixels(6.0),
+            Self::Medium => Pixels(8.0),
+            Self::Large => Pixels(10.0),
         }
     }
 }
@@ -284,5 +398,31 @@ mod tests {
         let style = appearance(&theme, Variant::Neutral, Shape::Pill);
 
         assert_eq!(style.border.radius, theme.appearance().radius.full.into());
+    }
+
+    #[test]
+    fn dot_defaults_to_pill_and_square_diameter() {
+        let mut indicator = dot();
+        assert_eq!(indicator.settings_mut().shape, Shape::Pill);
+
+        for size in [Size::Small, Size::Medium, Size::Large] {
+            let indicator = dot().size(size);
+            let widget_size = iced_core::Widget::<(), Theme, ()>::size(&indicator);
+            let expected = Length::Fixed(size.dot_size().0);
+
+            assert_eq!(widget_size.width, expected);
+            assert_eq!(widget_size.height, expected);
+        }
+    }
+
+    #[test]
+    fn custom_wraps_arbitrary_widget() {
+        let custom_badge = custom(Space::new().width(12).height(12))
+            .size(Size::Small)
+            .width(32);
+        let widget_size = iced_core::Widget::<(), Theme, ()>::size(&custom_badge);
+
+        assert_eq!(widget_size.width, Length::Fixed(32.0));
+        assert_eq!(widget_size.height, Length::Fit);
     }
 }

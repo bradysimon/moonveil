@@ -673,6 +673,7 @@ struct State<P: core_text::Paragraph> {
     text_bounds: Vec<Option<Rectangle>>,
     hovered_index: Option<usize>,
     pressed_index: Option<usize>,
+    drag_target: Option<usize>,
     last_selected: Option<usize>,
     from_index: Option<usize>,
     from_bounds: Option<Rectangle>,
@@ -692,6 +693,7 @@ impl<P: core_text::Paragraph> State<P> {
             text_bounds: Vec::new(),
             hovered_index: None,
             pressed_index: None,
+            drag_target: None,
             last_selected: selected_index,
             from_index: None,
             from_bounds: None,
@@ -701,6 +703,40 @@ impl<P: core_text::Paragraph> State<P> {
             thumb_opacity: new_fade_animation(selected_index.is_some()),
             now: Instant::now(),
         }
+    }
+
+    fn start_slide(
+        &mut self,
+        from_index: usize,
+        from_bounds: Rectangle,
+        now: Instant,
+        animated: bool,
+    ) {
+        if animated {
+            self.from_index = Some(from_index);
+            self.from_bounds = Some(from_bounds);
+            self.slide = Animation::new(0.0)
+                .duration(SLIDE_DURATION)
+                .easing(animation::Easing::EaseOutCubic);
+            self.slide.go_mut(1.0, now);
+            self.now = now;
+        } else {
+            self.from_index = None;
+            self.from_bounds = None;
+            self.slide = completed_slide();
+        }
+    }
+
+    fn segment_at_x(&self, origin_x: f32, cursor_x: f32) -> Option<usize> {
+        let first = self.segment_bounds.first()?;
+        let rel_x = cursor_x - origin_x;
+        if rel_x < first.x {
+            return Some(0);
+        }
+        self.segment_bounds
+            .iter()
+            .position(|seg| rel_x >= seg.x && rel_x < seg.x + seg.width)
+            .or_else(|| self.segment_bounds.len().checked_sub(1))
     }
 
     fn is_animating(&self, now: Instant) -> bool {
@@ -1157,9 +1193,13 @@ where
         }
 
         if self.disabled {
-            if state.hovered_index.is_some() || state.pressed_index.is_some() {
+            if state.hovered_index.is_some()
+                || state.pressed_index.is_some()
+                || state.drag_target.is_some()
+            {
                 state.hovered_index = None;
                 state.pressed_index = None;
+                state.drag_target = None;
                 shell.request_redraw();
             }
             return;
@@ -1183,13 +1223,43 @@ where
             | Event::Touch(touch::Event::FingerPressed { .. }) => {
                 if let Some(index) = hovered {
                     state.pressed_index = Some(index);
+                    if self.selected_index() == Some(index) {
+                        state.drag_target = Some(index);
+                    }
                     shell.capture_event();
+                    shell.request_redraw();
+                }
+            }
+            Event::Mouse(mouse::Event::CursorMoved { .. })
+            | Event::Touch(touch::Event::FingerMoved { .. }) => {
+                if let Some(current_target) = state.drag_target
+                    && let Some(pos) = cursor.position()
+                    && let Some(next_target) = state
+                        .segment_at_x(bounds.x, pos.x)
+                        .filter(|&index| self.is_segment_enabled(index))
+                    && next_target != current_target
+                {
+                    let now = Instant::now();
+                    if let Some(from) = state.current_thumb_bounds(Some(current_target), now) {
+                        state.start_slide(current_target, from, now, self.animated);
+                    }
+                    state.drag_target = Some(next_target);
                     shell.request_redraw();
                 }
             }
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
             | Event::Touch(touch::Event::FingerLifted { .. }) => {
-                if let Some(pressed) = state.pressed_index.take() {
+                if let Some(target) = state.drag_target.take() {
+                    state.pressed_index = None;
+                    if self.selected_index() != Some(target)
+                        && let Some(segment) = self.segments.get(target)
+                    {
+                        state.last_selected = Some(target);
+                        shell.publish((self.on_select)(segment.value.clone()));
+                    }
+                    shell.capture_event();
+                    shell.request_redraw();
+                } else if let Some(pressed) = state.pressed_index.take() {
                     if hovered == Some(pressed)
                         && let Some(segment) = self.segments.get(pressed)
                     {
@@ -1199,7 +1269,18 @@ where
                     shell.request_redraw();
                 }
             }
-            Event::Touch(touch::Event::FingerLost { .. }) if state.pressed_index.is_some() => {
+            Event::Touch(touch::Event::FingerLost { .. })
+                if state.pressed_index.is_some() || state.drag_target.is_some() =>
+            {
+                if let Some(prev) = state.drag_target.take()
+                    && let Some(selected) = self.selected_index()
+                    && prev != selected
+                {
+                    let now = Instant::now();
+                    if let Some(from) = state.current_thumb_bounds(Some(prev), now) {
+                        state.start_slide(prev, from, now, self.animated);
+                    }
+                }
                 state.pressed_index = None;
                 shell.request_redraw();
             }
@@ -1219,12 +1300,16 @@ where
             return mouse::Interaction::None;
         }
 
+        let state = tree.state.downcast_ref::<State<Renderer::Paragraph>>();
+        if state.drag_target.is_some() {
+            return mouse::Interaction::Pointer;
+        }
+
         let bounds = layout.bounds();
         if !cursor.is_over(bounds) {
             return mouse::Interaction::None;
         }
 
-        let state = tree.state.downcast_ref::<State<Renderer::Paragraph>>();
         if let Some(index) = state.hit_test(bounds.position(), cursor)
             && self.is_segment_enabled(index)
         {
@@ -1263,8 +1348,8 @@ where
 
         let state = tree.state.downcast_ref::<State<Renderer::Paragraph>>();
         let style = self.resolve_style(theme);
-        let selected_index = self.selected_index();
-        let hovered_index = if self.disabled {
+        let selected_index = state.drag_target.or_else(|| self.selected_index());
+        let hovered_index = if self.disabled || state.drag_target.is_some() {
             None
         } else {
             state
@@ -1723,5 +1808,28 @@ mod tests {
         let fade_end = end + FADE_DURATION + Duration::from_millis(10);
         assert_eq!(state.thumb_alpha(fade_end), 0.0);
         assert_eq!(state.current_thumb_bounds(None, fade_end), None);
+    }
+
+    #[test]
+    fn segment_at_x_projects_and_clamps_for_drag() {
+        let mut state = State::<()>::new(Some(0));
+        state.segment_bounds = vec![
+            Rectangle::new(iced_core::Point::new(3.0, 3.0), LayoutSize::new(40.0, 24.0)),
+            Rectangle::new(
+                iced_core::Point::new(43.0, 3.0),
+                LayoutSize::new(60.0, 24.0),
+            ),
+            Rectangle::new(
+                iced_core::Point::new(103.0, 3.0),
+                LayoutSize::new(50.0, 24.0),
+            ),
+        ];
+
+        let origin_x = 100.0;
+        assert_eq!(state.segment_at_x(origin_x, 80.0), Some(0));
+        assert_eq!(state.segment_at_x(origin_x, 120.0), Some(0));
+        assert_eq!(state.segment_at_x(origin_x, 150.0), Some(1));
+        assert_eq!(state.segment_at_x(origin_x, 210.0), Some(2));
+        assert_eq!(state.segment_at_x(origin_x, 400.0), Some(2));
     }
 }

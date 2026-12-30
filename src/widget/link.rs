@@ -2,11 +2,13 @@
 //!
 //! `Link` wraps any child widget (typically [`text`](super::text) or an icon)
 //! with link semantics: pointer cursor, hover/active underline, semantic color
-//! states, an optional trailing external-link icon, and built-in URL launching
-//! via `webbrowser`.
+//! states, and an optional trailing external-link icon. Use [`Link::on_press`]
+//! to handle activation in your application.
 //!
-//! Enable the `link` crate feature to use this module.
+//! Enable the `open-links` crate feature to open URLs automatically via
+//! `webbrowser`.
 
+#[cfg(feature = "open-links")]
 use std::{borrow::Cow, io};
 
 use crate::{Polarity, Theme, color::Oklch, icon, spacing, token::Intent};
@@ -26,15 +28,18 @@ pub fn link<'a, Message, W>(content: W) -> Link<'a, Message, W> {
 
 /// Creates an external [`Link`] that opens `url` in the system browser and
 /// displays a trailing external-link icon.
+#[cfg(feature = "open-links")]
 pub fn external<'a, Message, W>(content: W, url: impl Into<Cow<'a, str>>) -> Link<'a, Message, W> {
-    Link::new(content).url(url).external(true)
+    Link::new(content).url(url).show_external_icon(true)
 }
 
 /// A clickable link wrapping arbitrary widget `content`.
 pub struct Link<'a, Message, W> {
     content: W,
+    #[cfg(feature = "open-links")]
     url: Option<Cow<'a, str>>,
     on_press: Option<Message>,
+    #[cfg(feature = "open-links")]
     on_open_error: Option<Box<dyn Fn(io::Error) -> Message + 'a>>,
     external: bool,
     disabled: bool,
@@ -51,8 +56,10 @@ impl<'a, Message, W> Link<'a, Message, W> {
     pub fn new(content: W) -> Self {
         Self {
             content,
+            #[cfg(feature = "open-links")]
             url: None,
             on_press: None,
+            #[cfg(feature = "open-links")]
             on_open_error: None,
             external: false,
             disabled: false,
@@ -66,6 +73,7 @@ impl<'a, Message, W> Link<'a, Message, W> {
     }
 
     /// Sets a URL to open in the system browser when the link is clicked.
+    #[cfg(feature = "open-links")]
     #[must_use]
     pub fn url(mut self, url: impl Into<Cow<'a, str>>) -> Self {
         self.url = Some(url.into());
@@ -73,6 +81,7 @@ impl<'a, Message, W> Link<'a, Message, W> {
     }
 
     /// Sets a URL to open in the system browser when clicked, if `Some`.
+    #[cfg(feature = "open-links")]
     #[must_use]
     pub fn url_maybe(mut self, url: Option<impl Into<Cow<'a, str>>>) -> Self {
         self.url = url.map(Into::into);
@@ -94,6 +103,7 @@ impl<'a, Message, W> Link<'a, Message, W> {
     }
 
     /// Sets a callback producing a message if opening [`Self::url`] fails.
+    #[cfg(feature = "open-links")]
     #[must_use]
     pub fn on_open_error(mut self, f: impl Fn(io::Error) -> Message + 'a) -> Self {
         self.on_open_error = Some(Box::new(f));
@@ -102,7 +112,7 @@ impl<'a, Message, W> Link<'a, Message, W> {
 
     /// Shows or hides the trailing external-link icon.
     #[must_use]
-    pub fn external(mut self, show: bool) -> Self {
+    pub fn show_external_icon(mut self, show: bool) -> Self {
         self.external = show;
         self
     }
@@ -165,7 +175,11 @@ impl<'a, Message, W> Link<'a, Message, W> {
 
     /// Whether the link has an action attached and is not disabled.
     fn is_interactive(&self) -> bool {
-        !self.disabled && (self.url.is_some() || self.on_press.is_some())
+        let has_action = self.on_press.is_some();
+        #[cfg(feature = "open-links")]
+        let has_action = has_action || self.url.is_some();
+
+        !self.disabled && has_action
     }
 
     fn resolve_style(&self, theme: &Theme, status: Status) -> Style {
@@ -537,6 +551,7 @@ where
                 if state.is_pressed {
                     state.is_pressed = false;
                     if is_over {
+                        #[cfg(feature = "open-links")]
                         if let Some(url) = &self.url
                             && let Err(error) = webbrowser::open(url.as_ref())
                             && let Some(on_open_error) = &self.on_open_error
@@ -934,11 +949,22 @@ mod tests {
         let mut plain = link::<(), _>(text("Docs"));
         let (_, plain_layout) = layout_link(&mut plain);
 
-        let mut ext = external::<(), _>(text("Docs"), "https://example.com");
+        let mut ext = link(text("Docs")).on_press(()).show_external_icon(true);
         let (ext_tree, ext_layout) = layout_link(&mut ext);
 
         assert!(ext_layout.bounds().width > plain_layout.bounds().width);
         let state = ext_tree.state.downcast_ref::<State>();
         assert!(state.icon_bounds.is_some());
+    }
+
+    /// External URLs will auto-open in the system browser when the link is pressed,
+    /// so they should be considered interactive.
+    #[cfg(feature = "open-links")]
+    #[test]
+    fn external_url_is_interactive_without_a_message() {
+        let widget = external::<(), _>(text("Docs"), "https://example.com");
+
+        assert!(widget.is_interactive());
+        assert!(widget.external);
     }
 }

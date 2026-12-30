@@ -23,8 +23,8 @@ markdown = ["iced_widget/markdown"]
 highlighter = ["iced_widget/highlighter", "dep:iced_highlighter"]
 # Raster image widgets.
 image = ["iced_widget/image"]
-# Clickable link widget with optional URL launching via `webbrowser`.
-link = ["dep:webbrowser"]
+# Automatic URL launching for links via `webbrowser`.
+open-links = ["dep:webbrowser"]
 
 [dev-dependencies]
 proptest = "1.7"

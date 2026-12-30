@@ -26,6 +26,8 @@ pub(super) enum Message {
     SelectFallbackRegion(Region),
     ResetFields,
     SelectPreviewTab(PreviewTab),
+    SelectTimeRange(&'static str),
+    SelectViewMode(&'static str),
     AutoRetry(bool),
     IncidentAlerts(bool),
     ReleaseNotes(bool),

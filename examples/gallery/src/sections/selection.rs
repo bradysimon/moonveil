@@ -7,8 +7,8 @@ use iced::{Alignment, Length};
 use moonveil::Widget;
 use moonveil::widget::text::TextExt as _;
 use moonveil::widget::{
-    Column, Row, Space, button, checkbox, chip, container, progress, radio, rule, slider, svg,
-    tab_bar, text, toggle,
+    Column, Row, Space, button, checkbox, chip, container, progress, radio, rule,
+    segmented_control, slider, svg, tab_bar, text, toggle,
 };
 use moonveil::widget::{column, row};
 use moonveil::{icon, spacing, token::Intent};
@@ -23,6 +23,7 @@ pub(super) fn selection(gallery: &Gallery) -> impl Widget<Message> + '_ {
         .boxed(),
         band([live_selection(gallery).boxed(), svg_specimens().boxed()]).boxed(),
         chip_specimens(gallery).boxed(),
+        segmented_control_specimens(gallery).boxed(),
         tab_bar_specimens(gallery).boxed(),
         band([
             checkbox_matrix().boxed(),
@@ -213,6 +214,96 @@ fn forced_chip(
         .style(move |theme, _| {
             chip::appearance(theme, status, chip::Variant::Neutral, chip::Shape::Pill)
         })
+}
+
+fn segmented_control_specimens(gallery: &Gallery) -> impl Widget<Message> + '_ {
+    let ranges = ["Day", "Week", "Month"];
+
+    let variants_row = row![
+        column![
+            text("Track (default)")
+                .size(text::Size::Label)
+                .class(text::Variant::Muted),
+            segmented_control(ranges, Some(gallery.time_range), Message::SelectTimeRange)
+                .width(segmented_control::Width::Equal),
+        ]
+        .spacing(spacing::XS),
+        column![
+            text("Accent")
+                .size(text::Size::Label)
+                .class(text::Variant::Muted),
+            segmented_control(ranges, Some(gallery.time_range), Message::SelectTimeRange)
+                .class(segmented_control::Variant::Accent)
+                .width(segmented_control::Width::Equal),
+        ]
+        .spacing(spacing::XS),
+        column![
+            text("Outline")
+                .size(text::Size::Label)
+                .class(text::Variant::Muted),
+            segmented_control(ranges, Some(gallery.time_range), Message::SelectTimeRange)
+                .class(segmented_control::Variant::Outline)
+                .width(segmented_control::Width::Equal),
+        ]
+        .spacing(spacing::XS),
+    ]
+    .spacing(spacing::LG)
+    .wrap();
+
+    let modes = [
+        segmented_control::Segment::new("List", "List").icon(icon::check()),
+        segmented_control::Segment::new("Grid", "Syncing").leading(
+            progress()
+                .shape(progress::Shape::Arc)
+                .size(progress::Size::Small)
+                .class(progress::Variant::Inherited),
+        ),
+        segmented_control::Segment::new("Board", "Board").disabled(true),
+    ];
+
+    let sizing_row = row![
+        column![
+            text("Small · Pill · Fit")
+                .size(text::Size::Label)
+                .class(text::Variant::Muted),
+            segmented_control(modes, Some(gallery.view_mode), Message::SelectViewMode)
+                .size(segmented_control::Size::Small)
+                .shape(segmented_control::Shape::Pill),
+        ]
+        .spacing(spacing::XS),
+        column![
+            text("Large · Disabled")
+                .size(text::Size::Label)
+                .class(text::Variant::Muted),
+            segmented_control(ranges, Some(gallery.time_range), Message::SelectTimeRange)
+                .size(segmented_control::Size::Large)
+                .disabled(true),
+        ]
+        .spacing(spacing::XS),
+    ]
+    .spacing(spacing::LG)
+    .wrap();
+
+    panel(
+        column![
+            text("Segmented controls")
+                .size(text::Size::Title.sm())
+                .class(text::Variant::Primary),
+            variants_row,
+            rule::horizontal(1).class(rule::Variant::Subtle),
+            sizing_row,
+            rule::horizontal(1).class(rule::Variant::Subtle),
+            column![
+                text("Fill width")
+                    .size(text::Size::Label)
+                    .class(text::Variant::Muted),
+                segmented_control(ranges, Some(gallery.time_range), Message::SelectTimeRange)
+                    .width(segmented_control::Width::Fill),
+            ]
+            .spacing(spacing::XS),
+        ]
+        .spacing(spacing::MD),
+    )
 }
 
 fn tab_bar_specimens(gallery: &Gallery) -> impl Widget<Message> + '_ {

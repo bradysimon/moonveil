@@ -429,7 +429,7 @@ where
 
     fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
         if tree.children.is_empty() {
-            tree.children.push(Tree::new(&mut self.content));
+            tree.children.push(Tree::new(&self.content));
         }
 
         let limits = limits.width(self.width).height(self.height);

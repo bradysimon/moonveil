@@ -366,12 +366,15 @@ impl Size {
         }
     }
 
-    /// The padding inside each segment.
+    /// The total vertical and per-segment horizontal padding of the control.
+    ///
+    /// Tracked variants split the vertical padding between the outer track
+    /// inset and the inner thumb so all variants share the same height.
     pub fn padding(self) -> Padding {
         match self {
-            Self::Small => Padding::from([3.0, 8.0]),
-            Self::Medium => Padding::from([5.0, 12.0]),
-            Self::Large => Padding::from([7.0, 16.0]),
+            Self::Small => Padding::from([4.0, 8.0]),
+            Self::Medium => Padding::from([6.0, 12.0]),
+            Self::Large => Padding::from([8.0, 16.0]),
         }
     }
 
@@ -1002,8 +1005,7 @@ where
             natural_widths.push(padding.x() + content_width);
         }
 
-        let segment_height = padding.y() + max_content_height;
-        let total_height = segment_height + inset * 2.0;
+        let total_height = padding.y() + max_content_height;
 
         let max_natural_width = natural_widths.iter().copied().fold(0.0_f32, f32::max);
         let intrinsic_inner_width = match self.width {

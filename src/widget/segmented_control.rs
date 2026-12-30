@@ -313,7 +313,7 @@ where
     }
 }
 
-/// A built-in Moonveil segmented control style.
+/// A segmented control style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {
@@ -451,9 +451,9 @@ pub struct Style {
 /// A custom segmented control style function.
 pub type StyleFn<'a> = Box<dyn Fn(&Theme) -> Style + 'a>;
 
-/// A built-in variant or custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
-    /// A built-in segmented control variant.
+    /// A segmented control variant.
     Variant(Variant),
     /// A custom style function.
     Custom(StyleFn<'a>),
@@ -477,7 +477,7 @@ impl<'a> From<StyleFn<'a>> for Class<'a> {
     }
 }
 
-/// Returns the style for a built-in segmented control variant, shape, and size.
+/// Returns the style for a segmented control variant, shape, and size.
 pub fn appearance(theme: &Theme, variant: Variant, shape: Shape, size: Size) -> Style {
     let colors = theme.colors();
     let app = theme.appearance();

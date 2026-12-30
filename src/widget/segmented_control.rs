@@ -391,7 +391,7 @@ impl Size {
         }
     }
 
-    fn outer_radius(self, theme: &Theme, shape: Shape) -> f32 {
+    fn control_radius(self, theme: &Theme, shape: Shape) -> f32 {
         let radius = &theme.appearance().radius;
         match shape {
             Shape::Pill => radius.full,
@@ -478,14 +478,15 @@ impl<'a> From<StyleFn<'a>> for Class<'a> {
 pub fn appearance(theme: &Theme, variant: Variant, shape: Shape, size: Size) -> Style {
     let colors = theme.colors();
     let app = theme.appearance();
-    let outer_radius = size.outer_radius(theme, shape);
+    let control_radius = size.control_radius(theme, shape);
 
     match variant {
         Variant::Track => {
             let inset = size.track_inset();
-            let inner_radius = match shape {
+            let inner_radius = control_radius;
+            let outer_radius = match shape {
                 Shape::Pill => app.radius.full,
-                Shape::Rounded => crate::Radii::within(outer_radius, inset),
+                Shape::Rounded => crate::Radii::around(inner_radius, inset),
             };
             Style {
                 track_background: Some(Background::Color(theme.surface(Surface::Inset).into())),
@@ -526,9 +527,10 @@ pub fn appearance(theme: &Theme, variant: Variant, shape: Shape, size: Size) -> 
         }
         Variant::Accent => {
             let inset = size.track_inset();
-            let inner_radius = match shape {
+            let inner_radius = control_radius;
+            let outer_radius = match shape {
                 Shape::Pill => app.radius.full,
-                Shape::Rounded => crate::Radii::within(outer_radius, inset),
+                Shape::Rounded => crate::Radii::around(inner_radius, inset),
             };
             let accent = colors.accent.solid.active;
             Style {
@@ -570,6 +572,7 @@ pub fn appearance(theme: &Theme, variant: Variant, shape: Shape, size: Size) -> 
         }
         Variant::Outline => {
             let border_width = app.border.control;
+            let outer_radius = control_radius;
             let inner_radius = match shape {
                 Shape::Pill => app.radius.full,
                 Shape::Rounded => crate::Radii::within(outer_radius, border_width),
@@ -1736,9 +1739,18 @@ mod tests {
     fn appearance_preserves_concentric_and_sharp_radii() {
         let standard = Theme::default_dark();
         let track = appearance(&standard, Variant::Track, Shape::Rounded, Size::Medium);
+        let sm = standard.appearance().radius.sm;
+        assert_eq!(track.thumb_border.radius, sm.into());
         assert_eq!(
-            track.thumb_border.radius,
-            Radii::within(standard.appearance().radius.sm, Size::Medium.track_inset()).into()
+            track.track_border.radius,
+            Radii::around(sm, Size::Medium.track_inset()).into()
+        );
+
+        let outline = appearance(&standard, Variant::Outline, Shape::Rounded, Size::Medium);
+        assert_eq!(outline.track_border.radius, sm.into());
+        assert_eq!(
+            outline.thumb_border.radius,
+            Radii::within(sm, standard.appearance().border.control).into()
         );
 
         let sharp = Theme::new(Definition::default_for(Polarity::Dark).with_radius(Radii::SHARP))

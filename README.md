@@ -162,3 +162,5 @@ to generate them automatically based on the theme definition.
 | markdown | Moonveil-styled Markdown parsing and rendering |
 | highlighter | Theme-colored syntax highlighting for Markdown and text editors |
 | image | Iced raster image widgets |
+| open-links | Automatic URL opening in the system browser via `webbrowser` with `link::external` |
+

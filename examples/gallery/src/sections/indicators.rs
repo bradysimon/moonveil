@@ -5,10 +5,10 @@ use iced::Length::Fill;
 use moonveil::Widget;
 use moonveil::widget::text::TextExt as _;
 use moonveil::widget::{
-    Space, alert, badge, button, container, progress, progress_bar, rule, text,
+    Space, alert, badge, button, container, progress, progress_bar, rule, svg, text,
 };
 use moonveil::widget::{column, row};
-use moonveil::{spacing, token::Intent};
+use moonveil::{icon, spacing, token::Intent};
 
 pub(super) fn indicators() -> impl Widget<Message> + 'static {
     page([
@@ -231,6 +231,80 @@ fn badge_specimens() -> impl Widget<Message> + 'static {
             ]
             .spacing(spacing::XS)
             .align_y(Alignment::Center),
+            rule::horizontal(1).class(rule::Variant::Subtle),
+            row![
+                badge::custom(
+                    row![
+                        badge::dot()
+                            .size(badge::Size::Small)
+                            .class(badge::Variant::Semantic {
+                                intent: Intent::Success,
+                                style: badge::SemanticStyle::Solid,
+                            }),
+                        text("Live").size(badge::Size::Medium.text_size()),
+                    ]
+                    .spacing(spacing::XS)
+                    .align_y(Alignment::Center),
+                )
+                .class(soft(Intent::Success))
+                .shape(badge::Shape::Pill),
+                badge::custom(
+                    row![
+                        svg(icon::check())
+                            .class(svg::Variant::Semantic(Intent::Success))
+                            .width(12)
+                            .height(12),
+                        text("Verified").size(badge::Size::Medium.text_size()),
+                    ]
+                    .spacing(spacing::XS)
+                    .align_y(Alignment::Center),
+                )
+                .class(badge::Variant::Outline),
+                badge::custom(
+                    row![
+                        progress()
+                            .shape(progress::Shape::Arc)
+                            .size(progress::Size::Small)
+                            .class(progress::Variant::Inherited),
+                        text("Syncing").size(badge::Size::Medium.text_size()),
+                    ]
+                    .spacing(spacing::XS)
+                    .align_y(Alignment::Center),
+                )
+                .class(soft(Intent::Accent)),
+            ]
+            .spacing(spacing::XS)
+            .align_y(Alignment::Center),
+            row![
+                badge::dot()
+                    .size(badge::Size::Small)
+                    .class(badge::Variant::Semantic {
+                        intent: Intent::Success,
+                        style: badge::SemanticStyle::Solid,
+                    }),
+                text("Online")
+                    .size(text::Size::Label)
+                    .class(text::Variant::Secondary),
+                Space::new().width(spacing::SM),
+                badge::dot()
+                    .size(badge::Size::Small)
+                    .class(badge::Variant::Semantic {
+                        intent: Intent::Warning,
+                        style: badge::SemanticStyle::Solid,
+                    }),
+                text("Degraded")
+                    .size(text::Size::Label)
+                    .class(text::Variant::Secondary),
+                Space::new().width(spacing::SM),
+                badge::dot()
+                    .size(badge::Size::Small)
+                    .class(badge::Variant::Outline),
+                text("Offline")
+                    .size(text::Size::Label)
+                    .class(text::Variant::Muted),
+            ]
+            .spacing(spacing::XS)
+            .align_y(Alignment::Center),
         ]
         .spacing(spacing::MD),
     )
@@ -297,6 +371,35 @@ fn badge_matrix() -> impl Widget<Message> + 'static {
                 badge("Medium"),
                 badge("Large").size(badge::Size::Large),
                 badge("Pill").shape(badge::Shape::Pill),
+            ]
+            .spacing(spacing::SM)
+            .align_y(Alignment::Center),
+            row![
+                text("Dots")
+                    .size(text::Size::Label)
+                    .class(text::Variant::Secondary)
+                    .width(84),
+                badge::dot()
+                    .size(badge::Size::Small)
+                    .class(badge::Variant::Semantic {
+                        intent: Intent::Accent,
+                        style: badge::SemanticStyle::Solid,
+                    }),
+                badge::dot().class(badge::Variant::Semantic {
+                    intent: Intent::Success,
+                    style: badge::SemanticStyle::Solid,
+                }),
+                badge::dot()
+                    .size(badge::Size::Large)
+                    .class(badge::Variant::Semantic {
+                        intent: Intent::Danger,
+                        style: badge::SemanticStyle::Solid,
+                    }),
+                badge::dot().class(badge::Variant::Semantic {
+                    intent: Intent::Warning,
+                    style: badge::SemanticStyle::Outline,
+                }),
+                badge::dot(),
             ]
             .spacing(spacing::SM)
             .align_y(Alignment::Center),

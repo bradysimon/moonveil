@@ -4,7 +4,7 @@ use iced::Alignment::{self, Center};
 use iced::Length::Fill;
 use moonveil::Widget;
 use moonveil::widget::text::TextExt as _;
-use moonveil::widget::{button, container, text};
+use moonveil::widget::{button, container, link, text};
 use moonveil::widget::{column, row};
 use moonveil::{spacing, token::Intent};
 
@@ -18,6 +18,7 @@ pub(super) fn actions() -> impl Widget<Message> + 'static {
         .boxed(),
         panel(live_actions()).boxed(),
         panel(button_sizes()).boxed(),
+        panel(links_showcase()).boxed(),
         panel(
             column![
                 matrix_heading(),
@@ -114,6 +115,57 @@ fn button_sizes() -> impl Widget<Message> + 'static {
         ]
         .spacing(spacing::SM)
         .align_y(Center),
+    ]
+    .spacing(spacing::SM)
+}
+
+fn links_showcase() -> impl Widget<Message> + 'static {
+    column![
+        text("LINKS")
+            .size(text::Size::Label)
+            .class(text::Variant::Decorative),
+        row![
+            link(text("Accent link"))
+                .on_press(Message::OpenLink("https://moonveil.dev/docs".into())),
+            link(text("Primary"))
+                .class(link::Variant::Primary)
+                .on_press(Message::OpenLink("https://moonveil.dev/primary".into())),
+            link(text("Secondary"))
+                .class(link::Variant::Secondary)
+                .on_press(Message::OpenLink("https://moonveil.dev/secondary".into())),
+            link(text("Muted"))
+                .class(link::Variant::Muted)
+                .on_press(Message::OpenLink("https://moonveil.dev/muted".into())),
+            link(text("Danger"))
+                .class(link::Variant::Semantic(Intent::Danger))
+                .on_press(Message::OpenLink("https://moonveil.dev/danger".into())),
+            link(text("Disabled"))
+                .on_press(Message::Action)
+                .disabled(true),
+        ]
+        .spacing(spacing::MD)
+        .align_y(Center)
+        .wrap(),
+        row![
+            link::external(
+                text("Moonveil on GitHub"),
+                "https://github.com/bradysimon/moonveil",
+            ),
+            link(text("Always underlined"))
+                .underline(link::Underline::Always)
+                .on_press(Message::OpenLink("https://moonveil.dev/underlined".into())),
+            link(text("No underline"))
+                .underline(link::Underline::None)
+                .on_press(Message::OpenLink("https://moonveil.dev/plain".into())),
+            link(text("Ghost pill"))
+                .class(link::Variant::Ghost)
+                .underline(link::Underline::None)
+                .padding([4, 8])
+                .on_press(Message::OpenLink("https://moonveil.dev/ghost".into())),
+        ]
+        .spacing(spacing::MD)
+        .align_y(Center)
+        .wrap(),
     ]
     .spacing(spacing::SM)
 }

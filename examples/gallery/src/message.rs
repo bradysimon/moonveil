@@ -31,8 +31,10 @@ pub(super) enum Message {
     ReleaseNotes(bool),
     ZoomChanged(f32),
     AlertThresholdChanged(f32),
+    ToggleChipFilter(&'static str),
+    RemoveChipTag(&'static str),
+    ResetChipTags,
     EditField(Field, String),
     EditMarkdown(text_editor::Action),
     OpenLink(markdown::Uri),
-    OpenGitHub,
 }

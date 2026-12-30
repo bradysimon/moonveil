@@ -773,7 +773,6 @@ dependencies = [
  "iced",
  "moonveil",
  "web-sys",
- "webbrowser",
 ]
 
 [[package]]
@@ -1581,6 +1580,7 @@ dependencies = [
  "iced_highlighter",
  "iced_widget",
  "proptest",
+ "webbrowser",
 ]
 
 [[package]]

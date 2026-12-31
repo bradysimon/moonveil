@@ -17,7 +17,7 @@ mod surfaces;
 pub(super) fn view(gallery: &Gallery) -> Element<'_, Message> {
     match gallery.section {
         Section::Overview => overview::overview(gallery).boxed(),
-        Section::Actions => actions::actions().boxed(),
+        Section::Actions => actions::actions(gallery).boxed(),
         Section::Indicators => indicators::indicators().boxed(),
         Section::Selection => selection::selection(gallery).boxed(),
         Section::Fields => fields::fields(gallery).boxed(),

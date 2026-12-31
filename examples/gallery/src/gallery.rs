@@ -38,6 +38,9 @@ pub(super) struct Gallery {
     pub(super) release_notes_open: bool,
     pub(super) zoom: f32,
     pub(super) alert_threshold: f32,
+    pub(super) format_bold: bool,
+    pub(super) format_italic: bool,
+    pub(super) format_underline: bool,
     pub(super) selected_filters: Vec<&'static str>,
     pub(super) active_tags: Vec<&'static str>,
     pub(super) request_name: String,
@@ -77,6 +80,9 @@ impl Gallery {
             active_tags: INITIAL_CHIP_TAGS.to_vec(),
             zoom: 100.0,
             alert_threshold: 80.0,
+            format_bold: true,
+            format_italic: false,
+            format_underline: false,
             request_name: String::from(INITIAL_REQUEST_NAME),
             search_query: String::new(),
             endpoint: String::from(INITIAL_ENDPOINT),
@@ -198,6 +204,12 @@ impl Gallery {
             }
             Message::ZoomChanged(value) => gallery.zoom = value,
             Message::AlertThresholdChanged(value) => gallery.alert_threshold = value,
+            Message::ToggleFormat(kind) => match kind {
+                "bold" => gallery.format_bold = !gallery.format_bold,
+                "italic" => gallery.format_italic = !gallery.format_italic,
+                "underline" => gallery.format_underline = !gallery.format_underline,
+                _ => {}
+            },
             Message::EditField(field, value) => match field {
                 Field::RequestName => gallery.request_name = value,
                 Field::Search => gallery.search_query = value,

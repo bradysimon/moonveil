@@ -33,6 +33,7 @@ pub(super) enum Message {
     ReleaseNotes(bool),
     ZoomChanged(f32),
     AlertThresholdChanged(f32),
+    ToggleFormat(&'static str),
     ToggleChipFilter(&'static str),
     RemoveChipTag(&'static str),
     ResetChipTags,

@@ -1,6 +1,7 @@
 //! Mutually exclusive segmented controls with an optional sliding active thumb.
 //!
 //! Use [`TabBar`](super::TabBar) for page or view navigation.
+//! Use [`ButtonGroup`](super::ButtonGroup) for joined action or toggle toolbars.
 //! Use [`SegmentedControl`] for compact mode, view, or setting switches
 //! (for example `Light / System / Dark`, `List / Grid`, or `Day / Week / Month`).
 
@@ -239,7 +240,7 @@ where
 
     /// Sets a custom style closure for the segmented control.
     #[must_use]
-    pub fn style(mut self, style: impl Fn(&Theme) -> Style + 'a) -> Self {
+    pub fn style(mut self, style: impl Fn(&Theme, Status) -> Style + 'a) -> Self {
         self.class = Class::Custom(Box::new(style));
         self
     }
@@ -296,10 +297,10 @@ where
         !self.disabled && self.segments.get(index).is_some_and(|s| !s.disabled)
     }
 
-    fn resolve_style(&self, theme: &Theme) -> Style {
+    fn resolve_style(&self, theme: &Theme, status: Status) -> Style {
         match &self.class {
-            Class::Variant(variant) => appearance(theme, *variant, self.shape, self.size),
-            Class::Custom(style_fn) => style_fn(theme),
+            Class::Variant(variant) => appearance(theme, status, *variant, self.shape, self.size),
+            Class::Custom(style_fn) => style_fn(theme, status),
         }
     }
 
@@ -407,7 +408,32 @@ impl Size {
     }
 }
 
-/// The visual appearance of a [`SegmentedControl`].
+/// The interaction status of a [`Segment`] within a [`SegmentedControl`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Status {
+    /// The segment is idle and can be selected.
+    Active {
+        /// Whether the segment is currently selected.
+        is_selected: bool,
+    },
+    /// The pointer is hovering over the segment.
+    Hovered {
+        /// Whether the segment is currently selected.
+        is_selected: bool,
+    },
+    /// The segment is currently being pressed.
+    Pressed {
+        /// Whether the segment is currently selected.
+        is_selected: bool,
+    },
+    /// The segment is disabled and cannot be interacted with.
+    Disabled {
+        /// Whether the segment is currently selected.
+        is_selected: bool,
+    },
+}
+
+/// The visual appearance of a [`SegmentedControl`] and its segments.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Style {
     /// The background of the outer track container.
@@ -422,26 +448,12 @@ pub struct Style {
     pub thumb_border: Border,
     /// The shadow cast by the active sliding thumb.
     pub thumb_shadow: Shadow,
-    /// Optional highlight behind a hovered unselected segment.
-    pub segment_hover_background: Option<Background>,
-    /// Optional highlight behind a pressed unselected segment.
-    pub segment_pressed_background: Option<Background>,
-    /// Text color for the selected segment.
-    pub selected_text_color: Color,
-    /// Icon color for the selected segment.
-    pub selected_icon_color: Color,
-    /// Text color for an idle unselected segment.
-    pub unselected_text_color: Color,
-    /// Icon color for an idle unselected segment.
-    pub unselected_icon_color: Color,
-    /// Text color for a hovered unselected segment.
-    pub hovered_text_color: Color,
-    /// Icon color for a hovered unselected segment.
-    pub hovered_icon_color: Color,
-    /// Text color for a disabled segment.
-    pub disabled_text_color: Color,
-    /// Icon color for a disabled segment.
-    pub disabled_icon_color: Color,
+    /// Optional highlight drawn behind an unselected segment for its current [`Status`].
+    pub segment_background: Option<Background>,
+    /// Text color of the segment for its current [`Status`].
+    pub text_color: Color,
+    /// Icon color of the segment for its current [`Status`].
+    pub icon_color: Color,
     /// Color of vertical dividers between inactive segments.
     pub divider_color: Color,
     /// Whether vertical dividers span the full inner height (`true`) or are inset vertically (`false`).
@@ -449,7 +461,7 @@ pub struct Style {
 }
 
 /// A custom segmented control style function.
-pub type StyleFn<'a> = Box<dyn Fn(&Theme) -> Style + 'a>;
+pub type StyleFn<'a> = Box<dyn Fn(&Theme, Status) -> Style + 'a>;
 
 /// A variant or custom style function.
 pub enum Class<'a> {
@@ -477,141 +489,168 @@ impl<'a> From<StyleFn<'a>> for Class<'a> {
     }
 }
 
-/// Returns the style for a segmented control variant, shape, and size.
-pub fn appearance(theme: &Theme, variant: Variant, shape: Shape, size: Size) -> Style {
-    let colors = theme.colors();
-    let app = theme.appearance();
-    let control_radius = size.control_radius(theme, shape);
-
+/// Returns the style for a segmented control status, variant, shape, and size.
+pub fn appearance(
+    theme: &Theme,
+    status: Status,
+    variant: Variant,
+    shape: Shape,
+    size: Size,
+) -> Style {
     match variant {
         Variant::Track => {
-            let inset = size.track_inset();
-            let inner_radius = control_radius;
-            let outer_radius = match shape {
-                Shape::Pill => app.radius.full,
-                Shape::Rounded => crate::Radii::around(inner_radius, inset),
-            };
-            Style {
-                track_background: Some(Background::Color(theme.surface(Surface::Inset).into())),
-                track_border: Border {
-                    color: colors.borders.subtle.into(),
-                    width: app.border.hairline,
-                    radius: outer_radius.into(),
+            let colors = theme.colors();
+            tracked_appearance(
+                theme,
+                status,
+                shape,
+                size,
+                Thumb {
+                    background: theme.surface(Surface::Raised).into(),
+                    border_color: colors.borders.standard.into(),
+                    border_width: theme.appearance().border.hairline,
+                    shadow: thumb_shadow(theme),
+                    text: colors.content.primary.into(),
                 },
-                track_inset: inset,
-                thumb_background: Background::Color(theme.surface(Surface::Raised).into()),
-                thumb_border: Border {
-                    color: colors.borders.standard.into(),
-                    width: app.border.hairline,
-                    radius: inner_radius.into(),
-                },
-                thumb_shadow: thumb_shadow(theme),
-                segment_hover_background: Some(Background::Color(
-                    theme
-                        .interaction_on(Surface::Inset, Interaction::Hover)
-                        .into(),
-                )),
-                segment_pressed_background: Some(Background::Color(
-                    theme
-                        .interaction_on(Surface::Inset, Interaction::Pressed)
-                        .into(),
-                )),
-                selected_text_color: colors.content.primary.into(),
-                selected_icon_color: colors.content.primary.into(),
-                unselected_text_color: colors.content.secondary.into(),
-                unselected_icon_color: colors.content.secondary.into(),
-                hovered_text_color: colors.content.primary.into(),
-                hovered_icon_color: colors.content.primary.into(),
-                disabled_text_color: colors.content.disabled.into(),
-                disabled_icon_color: colors.content.disabled.into(),
-                divider_color: colors.borders.subtle.into(),
-                full_height_dividers: false,
-            }
+            )
         }
         Variant::Accent => {
-            let inset = size.track_inset();
-            let inner_radius = control_radius;
-            let outer_radius = match shape {
-                Shape::Pill => app.radius.full,
-                Shape::Rounded => crate::Radii::around(inner_radius, inset),
-            };
-            let accent = colors.accent.solid.active;
-            Style {
-                track_background: Some(Background::Color(theme.surface(Surface::Inset).into())),
-                track_border: Border {
-                    color: colors.borders.subtle.into(),
-                    width: app.border.hairline,
-                    radius: outer_radius.into(),
+            let accent = theme.colors().accent.solid.active;
+            tracked_appearance(
+                theme,
+                status,
+                shape,
+                size,
+                Thumb {
+                    background: accent.color.into(),
+                    border_color: Color::TRANSPARENT,
+                    border_width: 0.0,
+                    shadow: Shadow::default(),
+                    text: accent.text.into(),
                 },
-                track_inset: inset,
-                thumb_background: Background::Color(accent.color.into()),
-                thumb_border: Border {
-                    color: Color::TRANSPARENT,
-                    width: 0.0,
-                    radius: inner_radius.into(),
-                },
-                thumb_shadow: Shadow::default(),
-                segment_hover_background: Some(Background::Color(
-                    theme
-                        .interaction_on(Surface::Inset, Interaction::Hover)
-                        .into(),
-                )),
-                segment_pressed_background: Some(Background::Color(
-                    theme
-                        .interaction_on(Surface::Inset, Interaction::Pressed)
-                        .into(),
-                )),
-                selected_text_color: accent.text.into(),
-                selected_icon_color: accent.text.into(),
-                unselected_text_color: colors.content.secondary.into(),
-                unselected_icon_color: colors.content.secondary.into(),
-                hovered_text_color: colors.content.primary.into(),
-                hovered_icon_color: colors.content.primary.into(),
-                disabled_text_color: colors.content.disabled.into(),
-                disabled_icon_color: colors.content.disabled.into(),
-                divider_color: colors.borders.subtle.into(),
-                full_height_dividers: false,
-            }
+            )
         }
-        Variant::Outline => {
-            let border_width = app.border.control;
-            let outer_radius = control_radius;
-            let inner_radius = match shape {
-                Shape::Pill => app.radius.full,
-                Shape::Rounded => crate::Radii::within(outer_radius, border_width),
-            };
-            let accent = colors.accent.soft.active;
-            Style {
-                track_background: None,
-                track_border: Border {
-                    color: colors.borders.strong.into(),
-                    width: border_width,
-                    radius: outer_radius.into(),
-                },
-                track_inset: 0.0,
-                thumb_background: Background::Color(accent.color.into()),
-                thumb_border: Border {
-                    color: Color::TRANSPARENT,
-                    width: 0.0,
-                    radius: inner_radius.into(),
-                },
-                thumb_shadow: Shadow::default(),
-                segment_hover_background: Some(Background::Color(colors.interaction.hover.into())),
-                segment_pressed_background: Some(Background::Color(
-                    colors.interaction.pressed.into(),
-                )),
-                selected_text_color: accent.text.into(),
-                selected_icon_color: accent.text.into(),
-                unselected_text_color: colors.content.secondary.into(),
-                unselected_icon_color: colors.content.secondary.into(),
-                hovered_text_color: colors.content.primary.into(),
-                hovered_icon_color: colors.content.primary.into(),
-                disabled_text_color: colors.content.disabled.into(),
-                disabled_icon_color: colors.content.disabled.into(),
-                divider_color: colors.borders.standard.into(),
-                full_height_dividers: true,
-            }
-        }
+        Variant::Outline => outline_appearance(theme, status, shape, size),
+    }
+}
+
+struct Thumb {
+    background: Color,
+    border_color: Color,
+    border_width: f32,
+    shadow: Shadow,
+    text: Color,
+}
+
+fn tracked_appearance(
+    theme: &Theme,
+    status: Status,
+    shape: Shape,
+    size: Size,
+    thumb: Thumb,
+) -> Style {
+    let colors = theme.colors();
+    let app = theme.appearance();
+    let inset = size.track_inset();
+    let inner_radius = size.control_radius(theme, shape);
+    let outer_radius = match shape {
+        Shape::Pill => app.radius.full,
+        Shape::Rounded => crate::Radii::around(inner_radius, inset),
+    };
+    let (segment_background, foreground) = segment_colors(
+        theme,
+        status,
+        theme.interaction_on(Surface::Inset, Interaction::Hover),
+        theme.interaction_on(Surface::Inset, Interaction::Pressed),
+        thumb.text,
+    );
+
+    Style {
+        track_background: Some(Background::Color(theme.surface(Surface::Inset).into())),
+        track_border: Border {
+            color: colors.borders.subtle.into(),
+            width: app.border.hairline,
+            radius: outer_radius.into(),
+        },
+        track_inset: inset,
+        thumb_background: Background::Color(thumb.background),
+        thumb_border: Border {
+            color: thumb.border_color,
+            width: thumb.border_width,
+            radius: inner_radius.into(),
+        },
+        thumb_shadow: thumb.shadow,
+        segment_background,
+        text_color: foreground,
+        icon_color: foreground,
+        divider_color: colors.borders.subtle.into(),
+        full_height_dividers: false,
+    }
+}
+
+fn outline_appearance(theme: &Theme, status: Status, shape: Shape, size: Size) -> Style {
+    let colors = theme.colors();
+    let app = theme.appearance();
+    let border_width = app.border.control;
+    let outer_radius = size.control_radius(theme, shape);
+    let inner_radius = match shape {
+        Shape::Pill => app.radius.full,
+        Shape::Rounded => crate::Radii::within(outer_radius, border_width),
+    };
+    let accent = colors.accent.soft.active;
+    let (segment_background, foreground) = segment_colors(
+        theme,
+        status,
+        colors.interaction.hover,
+        colors.interaction.pressed,
+        accent.text.into(),
+    );
+
+    Style {
+        track_background: None,
+        track_border: Border {
+            color: colors.borders.strong.into(),
+            width: border_width,
+            radius: outer_radius.into(),
+        },
+        track_inset: 0.0,
+        thumb_background: Background::Color(accent.color.into()),
+        thumb_border: Border {
+            color: Color::TRANSPARENT,
+            width: 0.0,
+            radius: inner_radius.into(),
+        },
+        thumb_shadow: Shadow::default(),
+        segment_background,
+        text_color: foreground,
+        icon_color: foreground,
+        divider_color: colors.borders.standard.into(),
+        full_height_dividers: true,
+    }
+}
+
+fn segment_colors(
+    theme: &Theme,
+    status: Status,
+    hover: crate::Color,
+    pressed: crate::Color,
+    selected_text: Color,
+) -> (Option<Background>, Color) {
+    let content = theme.colors().content;
+    match status {
+        Status::Disabled { .. } => (None, content.disabled.into()),
+        Status::Active { is_selected: true }
+        | Status::Hovered { is_selected: true }
+        | Status::Pressed { is_selected: true } => (None, selected_text),
+        Status::Active { is_selected: false } => (None, content.secondary.into()),
+        Status::Hovered { is_selected: false } => (
+            Some(Background::Color(hover.into())),
+            content.primary.into(),
+        ),
+        Status::Pressed { is_selected: false } => (
+            Some(Background::Color(pressed.into())),
+            content.primary.into(),
+        ),
     }
 }
 
@@ -795,9 +834,9 @@ impl<P: core_text::Paragraph> State<P> {
             } else {
                 0.0
             }
-        } else if selected_index == Some(index) {
-            alpha
-        } else if selected_index.is_none() && self.fade_out_index == Some(index) {
+        } else if selected_index == Some(index)
+            || (selected_index.is_none() && self.fade_out_index == Some(index))
+        {
             alpha
         } else {
             0.0
@@ -1041,12 +1080,7 @@ where
         };
 
         let mut x = inset;
-        for (index, (segment, seg_width)) in self
-            .segments
-            .iter()
-            .zip(segment_widths.into_iter())
-            .enumerate()
-        {
+        for (index, (segment, seg_width)) in self.segments.iter().zip(segment_widths).enumerate() {
             let seg_rect = Rectangle {
                 x,
                 y: inset,
@@ -1352,7 +1386,12 @@ where
         }
 
         let state = tree.state.downcast_ref::<State<Renderer::Paragraph>>();
-        let style = self.resolve_style(theme);
+        let group_status = if self.disabled {
+            Status::Disabled { is_selected: false }
+        } else {
+            Status::Active { is_selected: false }
+        };
+        let style = self.resolve_style(theme, group_status);
         let selected_index = state.drag_target.or_else(|| self.selected_index());
         let hovered_index = if self.disabled || state.drag_target.is_some() {
             None
@@ -1423,18 +1462,17 @@ where
                 continue;
             }
 
-            let is_pressed = state.pressed_index == Some(index) && hovered_index == Some(index);
             let is_hovered = hovered_index == Some(index);
-
-            let bg = if is_pressed {
-                style.segment_pressed_background
+            let is_pressed = state.pressed_index == Some(index) && is_hovered;
+            let status = if is_pressed {
+                Status::Pressed { is_selected: false }
             } else if is_hovered {
-                style.segment_hover_background
+                Status::Hovered { is_selected: false }
             } else {
-                None
+                Status::Active { is_selected: false }
             };
 
-            if let Some(background) = bg {
+            if let Some(background) = self.resolve_style(theme, status).segment_background {
                 let seg_bounds = inset_for_outline(
                     Rectangle {
                         x: bounds.x + seg.x,
@@ -1503,27 +1541,33 @@ where
 
         // 5. Icons and labels.
         let selection_color: Color = theme.colors().interaction.text_selection.into();
+        let selected_style = self.resolve_style(theme, Status::Active { is_selected: true });
         for (index, segment) in self.segments.iter().enumerate() {
             let is_disabled = !self.is_segment_enabled(index);
             let is_hovered = hovered_index == Some(index);
+            let is_pressed = state.pressed_index == Some(index) && is_hovered;
 
             let (text_color, icon_color) = if is_disabled {
-                (style.disabled_text_color, style.disabled_icon_color)
+                let disabled = self.resolve_style(
+                    theme,
+                    Status::Disabled {
+                        is_selected: Some(index) == selected_index,
+                    },
+                );
+                (disabled.text_color, disabled.icon_color)
             } else {
                 let weight = state.selection_weight(index, selected_index, state.now);
-                let base_text = if is_hovered {
-                    style.hovered_text_color
+                let unselected_status = if is_pressed {
+                    Status::Pressed { is_selected: false }
+                } else if is_hovered {
+                    Status::Hovered { is_selected: false }
                 } else {
-                    style.unselected_text_color
+                    Status::Active { is_selected: false }
                 };
-                let base_icon = if is_hovered {
-                    style.hovered_icon_color
-                } else {
-                    style.unselected_icon_color
-                };
+                let unselected = self.resolve_style(theme, unselected_status);
                 (
-                    lerp_color(base_text, style.selected_text_color, weight),
-                    lerp_color(base_icon, style.selected_icon_color, weight),
+                    lerp_color(unselected.text_color, selected_style.text_color, weight),
+                    lerp_color(unselected.icon_color, selected_style.icon_color, weight),
                 )
             };
 
@@ -1740,7 +1784,14 @@ mod tests {
     #[test]
     fn appearance_preserves_concentric_and_sharp_radii() {
         let standard = Theme::default_dark();
-        let track = appearance(&standard, Variant::Track, Shape::Rounded, Size::Medium);
+        let idle = Status::Active { is_selected: false };
+        let track = appearance(
+            &standard,
+            idle,
+            Variant::Track,
+            Shape::Rounded,
+            Size::Medium,
+        );
         let sm = standard.appearance().radius.sm;
         assert_eq!(track.thumb_border.radius, sm.into());
         assert_eq!(
@@ -1748,7 +1799,13 @@ mod tests {
             Radii::around(sm, Size::Medium.track_inset()).into()
         );
 
-        let outline = appearance(&standard, Variant::Outline, Shape::Rounded, Size::Medium);
+        let outline = appearance(
+            &standard,
+            idle,
+            Variant::Outline,
+            Shape::Rounded,
+            Size::Medium,
+        );
         assert_eq!(outline.track_border.radius, sm.into());
         assert_eq!(
             outline.thumb_border.radius,
@@ -1757,23 +1814,51 @@ mod tests {
 
         let sharp = Theme::new(Definition::default_for(Polarity::Dark).with_radius(Radii::SHARP))
             .expect("sharp theme resolves");
-        let sharp_track = appearance(&sharp, Variant::Track, Shape::Rounded, Size::Medium);
+        let sharp_track = appearance(&sharp, idle, Variant::Track, Shape::Rounded, Size::Medium);
         assert_eq!(sharp_track.track_border.radius, 0.0.into());
         assert_eq!(sharp_track.thumb_border.radius, 0.0.into());
     }
 
     #[test]
-    fn variants_produce_distinct_styles() {
+    fn variants_and_statuses_produce_distinct_styles() {
         let theme = Theme::default_dark();
-        let track = appearance(&theme, Variant::Track, Shape::Rounded, Size::Medium);
-        let accent = appearance(&theme, Variant::Accent, Shape::Rounded, Size::Medium);
-        let outline = appearance(&theme, Variant::Outline, Shape::Rounded, Size::Medium);
+        let idle = Status::Active { is_selected: false };
+        let track = appearance(&theme, idle, Variant::Track, Shape::Rounded, Size::Medium);
+        let accent = appearance(&theme, idle, Variant::Accent, Shape::Rounded, Size::Medium);
+        let outline = appearance(&theme, idle, Variant::Outline, Shape::Rounded, Size::Medium);
 
         assert_ne!(track.thumb_background, accent.thumb_background);
         assert!(track.track_background.is_some());
         assert!(outline.track_background.is_none());
         assert_eq!(outline.track_inset, 0.0);
         assert!(outline.full_height_dividers);
+
+        let hovered = appearance(
+            &theme,
+            Status::Hovered { is_selected: false },
+            Variant::Track,
+            Shape::Rounded,
+            Size::Medium,
+        );
+        let selected = appearance(
+            &theme,
+            Status::Active { is_selected: true },
+            Variant::Track,
+            Shape::Rounded,
+            Size::Medium,
+        );
+        let disabled = appearance(
+            &theme,
+            Status::Disabled { is_selected: false },
+            Variant::Track,
+            Shape::Rounded,
+            Size::Medium,
+        );
+        assert!(track.segment_background.is_none());
+        assert!(hovered.segment_background.is_some());
+        assert!(selected.segment_background.is_none());
+        assert_ne!(selected.text_color, track.text_color);
+        assert_ne!(disabled.text_color, track.text_color);
     }
 
     #[test]

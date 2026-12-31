@@ -367,7 +367,7 @@ where
     }
 }
 
-/// A built-in [`ButtonGroup`] visual style.
+/// A [`ButtonGroup`] visual style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {
@@ -510,7 +510,7 @@ pub type StyleFn<'a> = Box<dyn Fn(&Theme, Status) -> Style + 'a>;
 
 /// A variant or custom style function.
 pub enum Class<'a> {
-    /// A built-in button group variant.
+    /// A button group variant.
     Variant(Variant),
     /// A custom style function.
     Custom(StyleFn<'a>),

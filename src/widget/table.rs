@@ -40,7 +40,7 @@ where
     iced_widget::table::column(header, view)
 }
 
-/// A built-in Moonveil table style.
+/// A table style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {
@@ -51,9 +51,9 @@ pub enum Variant {
     Subtle,
 }
 
-/// A built-in variant or custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
-    /// A built-in variant.
+    /// A table variant.
     Variant(Variant),
     /// A custom style function.
     Custom(StyleFn<'a>),
@@ -92,7 +92,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the style for a built-in table variant.
+/// Returns the style for a table variant.
 pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     let color = match variant {
         Variant::Standard => theme.colors().borders.standard,

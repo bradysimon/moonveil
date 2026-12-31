@@ -169,7 +169,7 @@ impl<'a, Message> Toggle<'a, Message> {
         self
     }
 
-    /// Enables or disables built-in thumb slide, color, and press animations.
+    /// Enables or disables thumb slide, color, and press animations.
     ///
     /// Animations are enabled by default.
     #[must_use]
@@ -279,7 +279,7 @@ pub struct Style {
 /// A custom toggle style function using Moonveil's concrete theme.
 pub type StyleFn<'a> = Box<dyn Fn(&Theme, Status) -> Style + 'a>;
 
-/// A built-in Moonveil toggle style.
+/// A toggle style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {
@@ -292,9 +292,9 @@ pub enum Variant {
     Semantic(Intent),
 }
 
-/// A built-in variant or custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
-    /// A built-in variant.
+    /// A toggle variant.
     Variant(Variant),
     /// A custom style function.
     Custom(StyleFn<'a>),
@@ -352,7 +352,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the style for a built-in toggle variant and status.
+/// Returns the style for a toggle variant and status.
 pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
     enum EnabledStatus {
         Active,

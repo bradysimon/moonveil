@@ -257,7 +257,7 @@ pub struct Style {
 /// A custom link style function.
 pub type StyleFn<'a> = Box<dyn Fn(&Theme, Status) -> Style + 'a>;
 
-/// A built-in variant or custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
     /// A pre-defined [`Variant`].
     Variant(Variant),
@@ -283,7 +283,7 @@ impl<'a> From<StyleFn<'a>> for Class<'a> {
     }
 }
 
-/// Returns the style for a built-in link variant, status, and underline policy.
+/// Returns the style for a link variant, status, and underline policy.
 pub fn appearance(
     theme: &Theme,
     status: Status,

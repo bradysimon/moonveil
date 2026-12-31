@@ -31,7 +31,7 @@ where
     PickList::new(selected, options, to_string).text_size(text::Size::default())
 }
 
-/// A built-in Moonveil pick list style.
+/// A pick list style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {
@@ -44,9 +44,9 @@ pub enum Variant {
     Invalid,
 }
 
-/// A built-in variant or custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
-    /// A built-in variant.
+    /// A pick list variant.
     Variant(Variant),
     /// A custom style function.
     Custom(StyleFn<'a>),
@@ -89,7 +89,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the style for a built-in pick list variant and status.
+/// Returns the style for a pick list variant and status.
 pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
     let disabled = status == Status::Disabled;
     let background = match status {

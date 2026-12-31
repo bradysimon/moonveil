@@ -73,7 +73,7 @@ pub enum SemanticStyle {
     Soft,
 }
 
-/// A built-in Moonveil container style.
+/// A container style.
 ///
 /// Layout planes ([`Canvas`], [`Surface`], [`Sunken`], and [`Raised`]) are flush by
 /// default: square, unoutlined, and meant to meet their neighbors along a rule. Use
@@ -125,11 +125,11 @@ impl Variant {
     }
 }
 
-/// A built-in variant or downstream custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
-    /// A built-in style.
+    /// A container variant.
     Variant(Variant),
-    /// A built-in variant drawn as a free-standing object. See [`Variant::floating`].
+    /// A container variant drawn as a free-standing object. See [`Variant::floating`].
     Floating(Variant),
     /// A custom style function.
     Custom(StyleFn<'a>),
@@ -169,7 +169,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the style for a built-in container variant.
+/// Returns the style for a container variant.
 pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     match variant {
         Variant::Transparent => Style::default(),
@@ -208,7 +208,7 @@ pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     }
 }
 
-/// Returns the style for a built-in container variant drawn as a free-standing
+/// Returns the style for a container variant drawn as a free-standing
 /// object. See [`Variant::floating`].
 pub fn floating_appearance(theme: &Theme, variant: Variant) -> Style {
     let borders = theme.colors().borders;

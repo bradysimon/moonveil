@@ -226,7 +226,7 @@ impl Definition {
         }
     }
 
-    /// Returns the built-in Moonveil High Contrast theme definition.
+    /// Returns the default high-contrast theme definition.
     pub fn high_contrast() -> Self {
         Definition::new(
             Metadata {
@@ -307,18 +307,18 @@ impl PartialEq for Data {
 /// The default Moonveil light theme.
 static DEFAULT_LIGHT: LazyLock<Theme> = LazyLock::new(|| {
     Theme::new(Definition::default_for(Polarity::Light))
-        .expect("the built-in light theme must resolve")
+        .expect("the default light theme must resolve")
 });
 
 /// The default Moonveil dark theme.
 static DEFAULT_DARK: LazyLock<Theme> = LazyLock::new(|| {
     Theme::new(Definition::default_for(Polarity::Dark))
-        .expect("the built-in dark theme must resolve")
+        .expect("the default dark theme must resolve")
 });
 
 /// The default Moonveil high-contrast dark theme.
 static DEFAULT_HIGH_CONTRAST: LazyLock<Theme> = LazyLock::new(|| {
-    Theme::new(Definition::high_contrast()).expect("the built-in high-contrast theme must resolve")
+    Theme::new(Definition::high_contrast()).expect("the default high-contrast theme must resolve")
 });
 
 impl Theme {
@@ -332,17 +332,17 @@ impl Theme {
         })
     }
 
-    /// Returns the built-in Moonveil Light theme.
+    /// Returns the default light theme.
     pub fn default_light() -> Self {
         LazyLock::force(&DEFAULT_LIGHT).clone()
     }
 
-    /// Returns the built-in Moonveil Dark theme.
+    /// Returns the default dark theme.
     pub fn default_dark() -> Self {
         LazyLock::force(&DEFAULT_DARK).clone()
     }
 
-    /// Returns the built-in Moonveil High Contrast theme.
+    /// Returns the default high-contrast theme.
     pub fn default_high_contrast() -> Self {
         LazyLock::force(&DEFAULT_HIGH_CONTRAST).clone()
     }

@@ -628,7 +628,7 @@ mod tests {
     }
 
     #[test]
-    fn resolves_every_builtin_polarity_and_profile_combination() {
+    fn resolves_every_polarity_and_profile_combination() {
         for polarity in [Polarity::Dark, Polarity::Light] {
             for profile in [Contrast::Standard, Contrast::High] {
                 Colors::resolve(&definition(polarity, profile)).unwrap();

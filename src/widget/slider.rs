@@ -208,7 +208,7 @@ where
         self
     }
 
-    /// Enables or disables built-in drag and value-jump animations.
+    /// Enables or disables drag and value-jump animations.
     ///
     /// Animations are enabled by default.
     #[must_use]
@@ -327,7 +327,7 @@ where
         self
     }
 
-    /// Enables or disables built-in drag and value-jump animations.
+    /// Enables or disables drag and value-jump animations.
     ///
     /// Animations are enabled by default.
     #[must_use]
@@ -430,7 +430,7 @@ pub enum HandleShape {
 /// A custom slider style function using Moonveil's concrete theme.
 pub type StyleFn<'a> = Box<dyn Fn(&Theme, Status) -> Style + 'a>;
 
-/// A built-in Moonveil slider style.
+/// A slider style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {
@@ -441,9 +441,9 @@ pub enum Variant {
     Semantic(Intent),
 }
 
-/// A built-in variant or custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
-    /// A built-in variant.
+    /// A slider variant.
     Variant(Variant),
     /// A custom style function.
     Custom(StyleFn<'a>),
@@ -494,7 +494,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the style for a built-in slider variant and status.
+/// Returns the style for a slider variant and status.
 pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
     let is_high_contrast = theme.definition().contrast == Contrast::High;
     let rail_border = Border {

@@ -95,7 +95,7 @@ where
     }
 }
 
-/// A built-in Moonveil tab bar style.
+/// A tab bar style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {

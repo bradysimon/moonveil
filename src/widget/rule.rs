@@ -18,7 +18,7 @@ pub fn vertical<'a>(width: impl Into<iced_core::Pixels>) -> Rule<'a> {
     iced_widget::rule::vertical(width)
 }
 
-/// A built-in Moonveil rule style.
+/// A rule style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {
@@ -33,9 +33,9 @@ pub enum Variant {
     Semantic(Intent),
 }
 
-/// A built-in variant or custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
-    /// A built-in variant.
+    /// A rule variant.
     Variant(Variant),
     /// A custom style function.
     Custom(StyleFn<'a>),
@@ -74,7 +74,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the style for a built-in rule variant.
+/// Returns the style for a rule variant.
 pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     let color = match variant {
         Variant::Subtle => theme.colors().borders.subtle,

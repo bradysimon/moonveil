@@ -15,7 +15,7 @@ pub fn svg<'a>(handle: impl Into<Handle>) -> Svg<'a> {
     Svg::new(handle)
 }
 
-/// A built-in Moonveil SVG style.
+/// An SVG style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {
@@ -32,9 +32,9 @@ pub enum Variant {
     Semantic(Intent),
 }
 
-/// A built-in variant or custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
-    /// A built-in variant.
+    /// An SVG variant.
     Variant(Variant),
     /// A custom style function.
     Custom(StyleFn<'a>),
@@ -73,7 +73,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the style for a built-in SVG variant and status.
+/// Returns the style for an SVG variant and status.
 pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
     let color = match variant {
         Variant::Original => None,

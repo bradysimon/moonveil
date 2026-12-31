@@ -40,7 +40,7 @@ pub struct Style {
     pub shadow: Shadow,
 }
 
-/// A built-in Moonveil dropdown menu style.
+/// A dropdown menu style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {
@@ -49,7 +49,7 @@ pub enum Variant {
     Subtle,
 }
 
-/// A built-in variant or downstream custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
     Variant(Variant),
     Custom(StyleFn<'a>),
@@ -88,7 +88,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the style for a built-in menu variant.
+/// Returns the style for a menu variant.
 pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     let border = match variant {
         Variant::Standard => theme.colors().borders.standard,

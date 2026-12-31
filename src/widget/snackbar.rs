@@ -258,9 +258,9 @@ pub struct Style {
 /// A custom snackbar style function using Moonveil's concrete theme.
 pub type StyleFn<'a> = Box<dyn Fn(&Theme) -> Style + 'a>;
 
-/// A built-in variant or downstream custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
-    /// A built-in style.
+    /// A snackbar variant.
     Variant(Variant),
     /// A custom style function.
     Custom(StyleFn<'a>),
@@ -335,7 +335,7 @@ impl SharedClass<'_> {
     }
 }
 
-/// Returns the style for a built-in snackbar variant.
+/// Returns the style for a snackbar variant.
 pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     let indicator = match variant {
         Variant::Primary => theme.colors().accent.indicator,
@@ -434,7 +434,7 @@ where
         self
     }
 
-    /// Overrides every entry's built-in visual variant.
+    /// Overrides every entry's visual variant.
     #[must_use]
     pub fn class(mut self, variant: Variant) -> Self {
         self.inner

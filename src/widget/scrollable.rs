@@ -31,7 +31,7 @@ pub fn scrollable<'a, Message, W>(content: W) -> Scrollable<'a, Message, W> {
     Scrollable::with_direction(content, Direction::Vertical(scrollbar()))
 }
 
-/// A built-in Moonveil scrollable style.
+/// A scrollable style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {
@@ -42,9 +42,9 @@ pub enum Variant {
     Subtle,
 }
 
-/// A built-in variant or custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
-    /// A built-in variant.
+    /// A scrollable variant.
     Variant(Variant),
     /// A custom style function.
     Custom(StyleFn<'a>),
@@ -83,7 +83,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the style for a built-in scrollable variant and status.
+/// Returns the style for a scrollable variant and status.
 pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
     let (horizontal_emphasis, vertical_emphasis, horizontal_disabled, vertical_disabled) =
         match status {

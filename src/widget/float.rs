@@ -13,7 +13,7 @@ pub fn float<'a, W>(content: W) -> Float<'a, W> {
     Float::new(content)
 }
 
-/// A built-in Moonveil float style.
+/// A float style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {
@@ -28,9 +28,9 @@ pub enum Variant {
     Modal,
 }
 
-/// A built-in variant or downstream custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
-    /// A built-in style.
+    /// A float variant.
     Variant(Variant),
     /// A custom style function.
     Custom(StyleFn<'a>),
@@ -69,7 +69,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the style for a built-in float variant.
+/// Returns the style for a float variant.
 pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     let shadows = theme.appearance().shadow;
     let shadow = match variant {

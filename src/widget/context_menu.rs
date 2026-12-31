@@ -1144,7 +1144,7 @@ pub enum Variant {
     Subtle,
 }
 
-/// A built-in variant or downstream custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
     Variant(Variant),
     Custom(StyleFn<'a>),
@@ -1183,7 +1183,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the style for a built-in context menu variant.
+/// Returns the style for a context menu variant.
 pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     let border = match variant {
         Variant::Standard => theme.colors().borders.standard,

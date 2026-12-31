@@ -20,7 +20,7 @@ pub fn progress_bar<'a>(range: RangeInclusive<f32>, value: f32) -> ProgressBar<'
     ProgressBar::new(range, value)
 }
 
-/// A built-in Moonveil progress bar style.
+/// A progress bar style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {
@@ -31,9 +31,9 @@ pub enum Variant {
     Semantic(Intent),
 }
 
-/// A built-in variant or downstream custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
-    /// A built-in style.
+    /// A progress bar variant.
     Variant(Variant),
     /// A custom style function.
     Custom(StyleFn<'a>),
@@ -72,7 +72,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the style for a built-in progress bar variant.
+/// Returns the style for a progress bar variant.
 pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     let indicator = match variant {
         Variant::Standard => theme.colors().accent.indicator,

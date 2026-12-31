@@ -21,7 +21,7 @@ where
     Checkbox::new(is_checked)
 }
 
-/// A built-in Moonveil checkbox style.
+/// A checkbox style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {
@@ -32,9 +32,9 @@ pub enum Variant {
     Invalid,
 }
 
-/// A built-in variant or custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
-    /// A built-in variant.
+    /// A checkbox variant.
     Variant(Variant),
     /// A custom style function.
     Custom(StyleFn<'a>),
@@ -77,7 +77,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the style for a built-in checkbox variant and status.
+/// Returns the style for a checkbox variant and status.
 pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
     let is_checked = match status {
         Status::Active { is_checked }

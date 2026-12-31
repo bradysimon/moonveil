@@ -162,7 +162,7 @@ pub struct Style {
 /// A custom dialog style function using Moonveil's concrete theme.
 pub type StyleFn<'a> = Box<dyn Fn(&Theme) -> Style + 'a>;
 
-/// A built-in Moonveil dialog style.
+/// A dialog style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {
@@ -171,9 +171,9 @@ pub enum Variant {
     Standard,
 }
 
-/// A built-in variant or downstream custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
-    /// A built-in style.
+    /// A dialog variant.
     Variant(Variant),
     /// A custom style function.
     Custom(StyleFn<'a>),
@@ -224,7 +224,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the style for a built-in dialog variant.
+/// Returns the style for a dialog variant.
 pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     match variant {
         Variant::Standard => Style {
@@ -437,7 +437,7 @@ where
         self
     }
 
-    /// Sets a built-in Moonveil dialog variant.
+    /// Sets a dialog variant.
     #[must_use]
     pub fn class(mut self, variant: Variant) -> Self {
         self.inner

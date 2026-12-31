@@ -26,7 +26,7 @@ where
     Radio::new(label, value, selected, on_click)
 }
 
-/// A built-in Moonveil radio style.
+/// A radio style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {
@@ -37,9 +37,9 @@ pub enum Variant {
     Invalid,
 }
 
-/// A built-in variant or custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
-    /// A built-in variant.
+    /// A radio variant.
     Variant(Variant),
     /// A custom style function.
     Custom(StyleFn<'a>),
@@ -82,7 +82,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the style for a built-in radio variant and status.
+/// Returns the style for a radio variant and status.
 pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
     let is_selected = match status {
         Status::Active { is_selected } | Status::Hovered { is_selected } => is_selected,

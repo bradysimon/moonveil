@@ -20,7 +20,7 @@ pub struct Button<'a, Message, W> {
     /// The button's size, which affects a few style properties.
     ///
     /// Determines the button's default padding and text size,
-    /// and tweaks the border radius of built-in variants.
+    /// and tweaks the border radius of style variants.
     size: Size,
 }
 
@@ -36,7 +36,7 @@ impl<'a, Message, W> Button<'a, Message, W> {
     /// Creates a button with a specified `size`.
     ///
     /// The size determines the button's default padding and text size,
-    /// and tweaks the border radius of built-in variants.
+    /// and tweaks the border radius of style variants.
     fn sized(content: W, size: Size) -> Self {
         Self {
             size,
@@ -138,7 +138,7 @@ where
 }
 
 /// The size of the button, which affects its default padding and text size,
-/// and tweaks the border radius of built-in variants.
+/// and tweaks the border radius of style variants.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub enum Size {
     Small,
@@ -270,7 +270,7 @@ pub enum SemanticStyle {
     Ghost,
 }
 
-/// A built-in Moonveil button style.
+/// A button style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {
@@ -294,9 +294,9 @@ pub enum Variant {
     IconSelected,
 }
 
-/// A built-in variant or downstream custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
-    /// A built-in style.
+    /// A button variant.
     Variant(Variant),
     /// Adjusts the button size and border radius.
     Sized { variant: Variant, size: Size },
@@ -342,7 +342,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the style for a built-in button variant and status.
+/// Returns the style for a button variant and status.
 pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
     if status == Status::Disabled {
         return disabled(theme);

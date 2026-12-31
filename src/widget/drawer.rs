@@ -205,7 +205,7 @@ pub struct Style {
 /// A custom drawer style function.
 pub type StyleFn<'a> = Box<dyn Fn(&Theme) -> Style + 'a>;
 
-/// A built-in Moonveil drawer style.
+/// A drawer style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {
@@ -218,9 +218,9 @@ pub enum Variant {
     Floating,
 }
 
-/// A built-in variant or downstream custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
-    /// A built-in style.
+    /// A drawer variant.
     Variant(Variant),
     /// A custom style function.
     Custom(StyleFn<'a>),
@@ -271,7 +271,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the style for a built-in drawer variant.
+/// Returns the style for a drawer variant.
 pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     match variant {
         Variant::Standard => Style {
@@ -557,7 +557,7 @@ where
         self
     }
 
-    /// Sets a built-in Moonveil drawer variant.
+    /// Sets a drawer variant.
     #[must_use]
     pub fn class(mut self, variant: Variant) -> Self {
         self.inner

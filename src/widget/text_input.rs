@@ -25,7 +25,7 @@ where
     TextInput::new(placeholder, value).size(text::Size::default())
 }
 
-/// A built-in Moonveil text input style.
+/// A text input style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {
@@ -40,9 +40,9 @@ pub enum Variant {
     Invalid,
 }
 
-/// A built-in variant or custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
-    /// A built-in variant.
+    /// A text input variant.
     Variant(Variant),
     /// A custom style function.
     Custom(StyleFn<'a>),
@@ -81,7 +81,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the style for a built-in text input variant and status.
+/// Returns the style for a text input variant and status.
 pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
     let appearance = field::appearance(theme, field_status(status), field_variant(variant));
 

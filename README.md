@@ -100,7 +100,7 @@ that is commonly exported from custom widgets to tweak an existing style.
 ```rust
 use moonveil::widget::button;
 
-// Uses the built-in variants for styling
+// Uses a variant for styling
 button("Show More")
     .on_press(Message::ShowMore)
     .class(button::Variant::Outline)

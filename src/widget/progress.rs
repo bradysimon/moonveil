@@ -126,7 +126,7 @@ pub enum Shape {
 }
 
 impl Shape {
-    /// Every built-in shape, in declaration order.
+    /// Every shape, in declaration order.
     pub const ALL: [Self; 8] = [
         Self::Arc,
         Self::Sweep,
@@ -192,7 +192,7 @@ pub struct Style {
 /// A custom progress style function using Moonveil's concrete theme.
 pub type StyleFn<'a> = Box<dyn Fn(&Theme) -> Style + 'a>;
 
-/// A built-in Moonveil progress style.
+/// A progress style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {
@@ -207,9 +207,9 @@ pub enum Variant {
     Semantic(Intent),
 }
 
-/// A built-in variant or downstream custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
-    /// A built-in style.
+    /// A progress variant.
     Variant(Variant),
     /// A custom style function.
     Custom(StyleFn<'a>),
@@ -260,7 +260,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the style for a built-in progress variant.
+/// Returns the style for a progress variant.
 pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     let colors = theme.colors();
     let track = Some(colors.interaction.pressed.into());

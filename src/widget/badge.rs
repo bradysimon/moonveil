@@ -114,7 +114,7 @@ where
         self
     }
 
-    /// Sets the corner treatment of built-in variants.
+    /// Sets the corner treatment of style variants.
     #[must_use]
     pub fn shape(mut self, shape: Shape) -> Self {
         self.configure(|settings| settings.shape = shape);
@@ -213,7 +213,7 @@ pub enum SemanticStyle {
     Outline,
 }
 
-/// A built-in Moonveil badge style.
+/// A badge style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {
@@ -279,9 +279,9 @@ impl Size {
     }
 }
 
-/// A built-in variant or downstream custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
-    /// A built-in style.
+    /// A badge variant.
     Variant(Variant),
     /// A custom style function.
     Custom(StyleFn<'a>),
@@ -305,7 +305,7 @@ impl<'a> From<StyleFn<'a>> for Class<'a> {
     }
 }
 
-/// Returns the style for a built-in badge variant and shape.
+/// Returns the style for a badge variant and shape.
 pub fn appearance(theme: &Theme, variant: Variant, shape: Shape) -> Style {
     let colors = theme.colors();
     // Only unfilled variants draw a border so fills and outlines stay distinct.

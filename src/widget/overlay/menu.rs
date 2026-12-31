@@ -11,7 +11,7 @@ pub use iced_widget::overlay::menu::{Catalog, Style};
 /// A custom menu style function using Moonveil's concrete theme.
 pub type StyleFn<'a> = iced_widget::overlay::menu::StyleFn<'a, Theme>;
 
-/// A built-in Moonveil menu style.
+/// A menu style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {
@@ -22,9 +22,9 @@ pub enum Variant {
     Subtle,
 }
 
-/// A built-in variant or custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
-    /// A built-in variant.
+    /// A menu variant.
     Variant(Variant),
     /// A custom style function.
     Custom(StyleFn<'a>),
@@ -63,7 +63,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the style for a built-in menu variant.
+/// Returns the style for a menu variant.
 pub fn appearance(theme: &Theme, variant: Variant) -> Style {
     let (border_color, border_width) = match variant {
         Variant::Standard => (

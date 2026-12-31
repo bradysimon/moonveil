@@ -372,7 +372,7 @@ where
         self
     }
 
-    /// Enables or disables built-in hover and drag highlight animations.
+    /// Enables or disables hover and drag highlight animations.
     ///
     /// Animations are enabled by default.
     #[must_use]
@@ -653,9 +653,9 @@ pub enum Variant {
     Flat,
 }
 
-/// A built-in variant or custom style function.
+/// A variant or custom style function.
 pub enum Class<'a> {
-    /// A built-in variant.
+    /// A split variant.
     Variant(Variant),
     /// A custom style function.
     Custom(StyleFn<'a>),
@@ -706,7 +706,7 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the style for a built-in split variant and status.
+/// Returns the style for a split variant and status.
 pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
     let appearance = theme.appearance();
     let colors = theme.colors();

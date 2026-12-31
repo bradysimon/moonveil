@@ -27,7 +27,7 @@ where
     ComboBox::new(state, placeholder, selection, on_selected).size(text::Size::default())
 }
 
-/// A built-in Moonveil combo box style.
+/// A combo box style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Variant {
@@ -40,9 +40,9 @@ pub enum Variant {
     Invalid,
 }
 
-/// Adds Moonveil's named variants to Iced combo boxes.
+/// Adds named variants to Iced combo boxes.
 pub trait ComboBoxExt: Sized {
-    /// Sets a built-in Moonveil variant for both the input and its menu.
+    /// Sets a variant for both the input and its menu.
     fn class(self, variant: Variant) -> Self;
 }
 
@@ -66,12 +66,12 @@ impl Catalog for Theme {
     }
 }
 
-/// Returns the input style for a built-in combo box variant and status.
+/// Returns the input style for a combo box variant and status.
 pub fn appearance(theme: &Theme, status: Status, variant: Variant) -> Style {
     text_input::appearance(theme, status, input_variant(variant))
 }
 
-/// Returns the menu style for a built-in combo box variant.
+/// Returns the menu style for a combo box variant.
 pub fn menu_appearance(theme: &Theme, variant: Variant) -> menu::Style {
     menu::appearance(theme, menu_variant(variant))
 }

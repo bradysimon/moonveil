@@ -7,7 +7,7 @@ use iced_core::{
 
 use crate::icon;
 
-/// A typed keyboard shortcut displayed beside an action item.
+/// A typed keyboard shortcut that can be displayed or matched against a key press.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Shortcut {
     pub modifiers: keyboard::Modifiers,
@@ -22,7 +22,17 @@ pub(super) enum Part {
     Character(char),
 }
 
-/// A Lucide SVG icon representing a keyboard modifier or named key.
+impl Part {
+    pub(super) fn content(self, buffer: &mut [u8; 4]) -> Result<&str, Icon> {
+        match self {
+            Self::Icon(icon) => Err(icon),
+            Self::Text(text) => Ok(text),
+            Self::Character(character) => Ok(character.encode_utf8(buffer)),
+        }
+    }
+}
+
+/// An SVG icon representing a keyboard modifier or named key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Icon {
     Command,
@@ -118,7 +128,7 @@ impl Shortcut {
 
     /// Translates [`Shortcut`] into an ordered list of visual [`Part`] list.
     /// macOS uses modifier icons, and other platforms use text labels separated by `+`.
-    pub(super) fn parts_for_platform(&self, macos: bool) -> Vec<Part> {
+    fn parts_for_platform(&self, macos: bool) -> Vec<Part> {
         let modifiers = self.modifiers;
         let mut parts = Vec::with_capacity(6);
 
@@ -166,11 +176,7 @@ impl Shortcut {
         parts
     }
 
-    pub(super) fn format_for_platform(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-        macos: bool,
-    ) -> fmt::Result {
+    fn format_for_platform(&self, f: &mut fmt::Formatter<'_>, macos: bool) -> fmt::Result {
         let modifiers = self.modifiers;
         let labels = if macos {
             [
@@ -217,7 +223,7 @@ fn named_key_part(named: key::Named) -> Part {
         key::Named::ArrowDown => Part::Icon(Icon::ArrowDown),
         key::Named::ArrowLeft => Part::Icon(Icon::ArrowLeft),
         key::Named::ArrowRight => Part::Icon(Icon::ArrowRight),
-        _ => Part::Text("Key"),
+        _ => Part::Text(named_key_label(named)),
     }
 }
 
@@ -233,6 +239,23 @@ fn named_key_label(named: key::Named) -> &'static str {
         key::Named::ArrowDown => "Down",
         key::Named::ArrowLeft => "Left",
         key::Named::ArrowRight => "Right",
+        key::Named::Home => "Home",
+        key::Named::End => "End",
+        key::Named::PageUp => "PgUp",
+        key::Named::PageDown => "PgDn",
+        key::Named::Insert => "Ins",
+        key::Named::F1 => "F1",
+        key::Named::F2 => "F2",
+        key::Named::F3 => "F3",
+        key::Named::F4 => "F4",
+        key::Named::F5 => "F5",
+        key::Named::F6 => "F6",
+        key::Named::F7 => "F7",
+        key::Named::F8 => "F8",
+        key::Named::F9 => "F9",
+        key::Named::F10 => "F10",
+        key::Named::F11 => "F11",
+        key::Named::F12 => "F12",
         _ => "Key",
     }
 }
@@ -268,6 +291,78 @@ impl Key {
                 .is_some_and(|actual| actual.eq_ignore_ascii_case(&expected)),
             (Self::Named(expected), keyboard::Key::Named(actual)) => expected == actual,
             _ => false,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shortcut_labels_use_deterministic_modifier_order() {
+        let label = Shortcut::key('p').command().shift().to_string();
+        let expected = if cfg!(target_os = "macos") {
+            "Cmd+Shift+P"
+        } else {
+            "Ctrl+Shift+P"
+        };
+
+        assert_eq!(label, expected);
+
+        struct Formatted(Shortcut, bool);
+        impl Display for Formatted {
+            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                self.0.format_for_platform(formatter, self.1)
+            }
+        }
+
+        let all = Shortcut::key('k').shift().alt().control().logo();
+        assert_eq!(Formatted(all, true).to_string(), "Cmd+Ctrl+Opt+Shift+K");
+        assert_eq!(Formatted(all, false).to_string(), "Ctrl+Alt+Super+Shift+K");
+    }
+
+    #[test]
+    fn shortcut_parts_use_symbols_and_deterministic_order() {
+        let mac_shift_cmd = Shortcut::key('c').shift().logo();
+        assert_eq!(
+            mac_shift_cmd.parts_for_platform(true),
+            vec![
+                Part::Icon(Icon::Command),
+                Part::Icon(Icon::Shift),
+                Part::Character('C'),
+            ]
+        );
+
+        let other_shift_ctrl = Shortcut::key('c').shift().control();
+        assert_eq!(
+            other_shift_ctrl.parts_for_platform(false),
+            vec![
+                Part::Text("Ctrl"),
+                Part::Text("+"),
+                Part::Text("Shift"),
+                Part::Text("+"),
+                Part::Character('C'),
+            ]
+        );
+
+        let enter = Shortcut::key(key::Named::Enter).logo();
+        assert_eq!(
+            enter.parts_for_platform(true),
+            vec![Part::Icon(Icon::Command), Part::Icon(Icon::Enter)]
+        );
+
+        let escape = Shortcut::key(key::Named::Escape);
+        assert_eq!(escape.parts_for_platform(true), vec![Part::Text("Esc")]);
+    }
+
+    #[test]
+    fn function_and_navigation_keys_have_labels_in_both_presentations() {
+        for (named, label) in [(key::Named::F5, "F5"), (key::Named::PageDown, "PgDn")] {
+            let shortcut = Shortcut::key(named);
+            assert_eq!(shortcut.to_string(), label);
+            assert_eq!(shortcut.parts_for_platform(true), vec![Part::Text(label)]);
+            assert_eq!(shortcut.parts_for_platform(false), vec![Part::Text(label)]);
         }
     }
 }

@@ -2,13 +2,13 @@ use crate::gallery::Gallery;
 use crate::message::Message;
 use crate::shared::DrawerKind;
 use crate::ui::{COLOR_MODE_ICON, PANEL_PADDING, band, page, panel, section_heading};
-use iced::Alignment;
 use iced::Length::Fill;
+use iced::{Alignment, keyboard::key};
 use moonveil::Widget;
 use moonveil::widget::text::TextExt as _;
 use moonveil::widget::{
-    Space, button, container, context_menu, dropdown, popover, rule, snackbar, svg, text, toggle,
-    tooltip,
+    Space, button, container, context_menu, dropdown, kbd, popover, rule, snackbar, svg, text,
+    toggle, tooltip,
 };
 use moonveil::widget::{column, row};
 use moonveil::{spacing, token::Intent};
@@ -127,6 +127,9 @@ fn snackbar_button(label: &str, variant: snackbar::Variant) -> impl Widget<Messa
 }
 
 fn action_menu_panel() -> impl Widget<Message> + 'static {
+    let open_log = kbd::Shortcut::key('l').command();
+    let copy_url = kbd::Shortcut::key('c').command().shift();
+
     panel(
         column![
             text("02  CONTEXTUAL ACTIONS")
@@ -165,12 +168,10 @@ fn action_menu_panel() -> impl Widget<Message> + 'static {
                 .class(container::Variant::Sunken.floating())
                 .padding([10, 12])
                 .width(Fill),
-                || {
+                move || {
                     [
-                        context_menu::item("Open build log", Message::Action)
-                            .shortcut(context_menu::Shortcut::key('l').command()),
-                        context_menu::item("Copy artifact URL", Message::Action)
-                            .shortcut(context_menu::Shortcut::key('c').command().shift()),
+                        context_menu::item("Open build log", Message::Action).shortcut(open_log),
+                        context_menu::item("Copy artifact URL", Message::Action).shortcut(copy_url),
                         context_menu::separator(),
                         context_menu::submenu(
                             "Promote to",
@@ -191,9 +192,27 @@ fn action_menu_panel() -> impl Widget<Message> + 'static {
                     ]
                 },
             ),
+            shortcut_hint("Open build log", kbd(open_log)),
+            shortcut_hint("Copy artifact URL", kbd(copy_url).class(kbd::Variant::Pill)),
+            shortcut_hint(
+                "Dismiss menu",
+                kbd(kbd::Shortcut::key(key::Named::Escape)).class(kbd::Variant::Transparent),
+            ),
         ]
         .spacing(spacing::SM),
     )
+}
+
+fn shortcut_hint(label: &'static str, hint: kbd::Kbd) -> impl Widget<Message> + 'static {
+    row![
+        text(label)
+            .size(text::Size::Label)
+            .class(text::Variant::Secondary)
+            .width(Fill),
+        hint,
+    ]
+    .align_y(Alignment::Center)
+    .spacing(spacing::SM)
 }
 
 // Long enough to exceed the context menu's max height so the submenu scrolls.

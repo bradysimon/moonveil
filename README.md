@@ -122,32 +122,6 @@ borders, and shadows. These can be accessed through the theme with
 `spacing` aren't a part of the `Theme` and are instead a module with `const`
 definitions for convenience, e.g. `spacing::MD`.
 
-## Custom widgets
-
-Most widgets are styled versions of the default `iced` widgets, with themed
-variants of the standard Iced API. Moonveil also provides custom widgets that
-are either direct `Widget` implementations or `Composed` widgets that build
-upon existing widgets:
-
-**Actual widget implementations:**
-
-- `Accordion`
-- `ContextMenu`
-- `Dialog`
-- `Dropdown`
-- `Popover`
-- `Progress`
-- `Snackbar`
-
-**Composed widgets:**
-
-- `Alert`
-- `Badge`
-- `Dialog`
-- `Labeled`
-- `Snackbar`
-- `TabBar`
-
 ## Categorical colors
 
 The themes include support for categorical colors, which can be used to

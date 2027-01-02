@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use iced_core::keyboard;
 
-use super::shortcut::Shortcut;
+use super::Shortcut;
 
 /// A context menu item.
 #[derive(Debug, Clone)]
